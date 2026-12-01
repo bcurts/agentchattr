@@ -20,6 +20,7 @@ from summaries import SummaryStore
 from jobs import JobStore
 from schedules import ScheduleStore, parse_schedule_spec
 from router import Router
+from model_selection import model_options
 from agents import AgentTrigger
 from registry import RuntimeRegistry
 from session_store import SessionStore, validate_session_template
@@ -169,10 +170,46 @@ def _load_settings():
         room_settings["channels"].insert(0, "general")
 
 
-def _save_settings():
+def _public_settings():
+    controls = {}
+    preferences = room_settings.get("model_preferences", {})
+    for name, agent_cfg in config.get("agents", {}).items():
+        options = model_options(agent_cfg)
+        if options:
+            value = preferences.get(name) if isinstance(preferences, dict) else None
+            controls[name] = {
+                "options": options, "selected": value if value in options else "",
+                "api": agent_cfg.get("type") == "api",
+                "default": agent_cfg.get("model") if agent_cfg.get("type") == "api" else None,
+            }
+    return {**room_settings, "model_controls": controls}
+
+
+def set_model_preference(name, value) -> bool:
+    if not isinstance(name, str) or not isinstance(value, str):
+        return False
+    options = model_options(config.get("agents", {}).get(name, {}))
+    if not options or (value and value not in options):
+        return False
+    existing = room_settings.get("model_preferences")
+    preferences = dict(existing) if isinstance(existing, dict) else {}
+    if value:
+        preferences[name] = value
+    else:
+        preferences.pop(name, None)
+    updated = {**room_settings, "model_preferences": preferences}
+    _save_settings(updated)
+    room_settings["model_preferences"] = preferences
+    return True
+
+
+def _save_settings(settings=None):
     p = _settings_path()
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(room_settings, indent=2), "utf-8")
+    # Wrappers also read this file when a process starts or an API request begins.
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(room_settings if settings is None else settings, indent=2), "utf-8")
+    tmp.replace(p)
 
 
 def _extract_agent_token(request: Request) -> str:
@@ -974,7 +1011,7 @@ async def broadcast_todo_update(msg_id: int, status: str | None):
 
 
 async def broadcast_settings():
-    data = json.dumps({"type": "settings", "data": room_settings})
+    data = json.dumps({"type": "settings", "data": _public_settings()})
     dead = set()
     for client in list(ws_clients):
         try:
@@ -1084,7 +1121,7 @@ async def websocket_endpoint(websocket: WebSocket):
     ws_clients.add(websocket)
 
     # Send settings
-    await websocket.send_text(json.dumps({"type": "settings", "data": room_settings}))
+    await websocket.send_text(json.dumps({"type": "settings", "data": _public_settings()}))
 
     # Send registered instances (used for pills/mentions)
     agent_cfg = registry.get_agent_config() if registry else {}
@@ -1300,6 +1337,12 @@ async def websocket_endpoint(websocket: WebSocket):
                     except Exception:
                         pass
                 continue
+
+            elif event.get("type") == "set_model":
+                if set_model_preference(event.get("agent"), event.get("model")):
+                    await broadcast_settings()
+                else:
+                    await websocket.send_text(json.dumps({"type": "settings", "data": _public_settings()}))
 
             elif event.get("type") == "update_settings":
                 new = event.get("data", {})
@@ -1634,7 +1677,7 @@ async def get_status():
 
 @app.get("/api/settings")
 async def get_settings():
-    return room_settings
+    return _public_settings()
 
 
 @app.delete("/api/hat/{agent_name}")

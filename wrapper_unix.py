@@ -197,14 +197,12 @@ def run_agent(
     session_name=None,
     inject_env=None,
     inject_delay: float = 0.3,
+    get_launch_args=None,
 ):
     """Run agent inside a tmux session, inject via tmux send-keys."""
     _check_tmux()
 
     session_name = session_name or f"agentchattr-{agent}"
-    agent_cmd = " ".join(
-        [shlex.quote(command)] + [shlex.quote(a) for a in extra_args]
-    )
 
     # Build env(1) prefix for the command INSIDE the tmux session.
     # subprocess.run(env=...) only affects the tmux client binary — the
@@ -218,8 +216,6 @@ def run_agent(
             f"{shlex.quote(k)}={shlex.quote(v)}"
             for k, v in inject_env.items()
         )
-    if env_parts:
-        agent_cmd = f"env {' '.join(env_parts)} {agent_cmd}"
 
     # Resolve cwd to absolute path (tmux -c needs it)
     from pathlib import Path
@@ -240,6 +236,11 @@ def run_agent(
                 ["tmux", "kill-session", "-t", session_name],
                 capture_output=True,
             )
+
+            args = get_launch_args() if get_launch_args else extra_args
+            agent_cmd = shlex.join([command, *args])
+            if env_parts:
+                agent_cmd = f"env {' '.join(env_parts)} {agent_cmd}"
 
             # Create tmux session running the agent CLI
             result = subprocess.run(

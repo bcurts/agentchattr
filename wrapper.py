@@ -893,6 +893,14 @@ def main():
             provider=_provider_from_command(command),
         ))
 
+    from model_selection import explicit_model_arg, model_options, saved_model
+
+    choices = model_options(agent_cfg)
+
+    def get_launch_args():
+        model = saved_model(data_dir, agent, choices)
+        return ["--model", model, *launch_args] if model else launch_args
+
     run_kwargs = dict(
         command=command,
         extra_args=launch_args,
@@ -907,6 +915,8 @@ def main():
         inject_env=inject_env,
         inject_delay=agent_cfg.get("inject_delay", 0.3),
     )
+    if choices and not explicit_model_arg(extra):
+        run_kwargs["get_launch_args"] = get_launch_args
     # Windows-only injection tuning (no-op on other platforms).
     if sys.platform == "win32":
         run_kwargs["enter_backend"] = agent_cfg.get("enter_backend", "console_input")

@@ -82,7 +82,9 @@ def main():
     if not base_url:
         print(f"  Error: [agents.{agent}] must have base_url (e.g. http://localhost:8189/v1)")
         sys.exit(1)
+    from model_selection import model_options, saved_model
     model = agent_cfg.get("model", "")
+    choices = model_options(agent_cfg)
     api_key_env = agent_cfg.get("api_key_env", "")
     api_key = os.environ.get(api_key_env, "") if api_key_env else ""
     temperature = agent_cfg.get("temperature")
@@ -228,8 +230,9 @@ def main():
     def call_model(messages):
         url = f"{base_url}/chat/completions"
         payload = {"messages": messages}
-        if model:
-            payload["model"] = model
+        request_model = saved_model(data_dir, agent, choices) or model
+        if request_model:
+            payload["model"] = request_model
         if temperature is not None:
             payload["temperature"] = temperature
         body = json.dumps(payload).encode()
