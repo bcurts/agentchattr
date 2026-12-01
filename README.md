@@ -467,6 +467,22 @@ http_port = 8200            # MCP streamable-http (Claude Code, Codex)
 sse_port = 8201             # MCP SSE transport (Gemini)
 ```
 
+#### Select a model from room settings
+
+Add an optional `model_options` array to an existing `[agents.NAME]` table in
+`config.toml` (or a locally defined agent in `config.local.toml`). Fill it with
+model IDs available to that agent's account. For example, a local API agent
+could use `model_options = ["llama3.2", "qwen3:8b"]`.
+
+After loading the config in the server and wrapper, open **Settings** in the
+chat and choose a model. The selection applies to all instances of that
+configured agent and persists in the room's data directory. API agents use
+it on their next request. For CLIs that accept `--model` (including Codex
+and Gemini CLI), it takes effect on the next CLI launch, including a
+wrapper-managed relaunch. Changing the setting leaves a running CLI session
+alone. Explicit launcher model flags take precedence. Choose the default
+entry to return control to the CLI or the configured API model.
+
 ### Per-project isolation
 
 If you keep one agentchattr install shared across several repos (e.g. via dotfiles), you can run an isolated instance per project without editing `config.toml` — override the data directory and ports at launch time.
