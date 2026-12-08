@@ -7,6 +7,11 @@ import threading
 import uuid
 from pathlib import Path
 
+# Agent disconnect lines are no longer written. The ones already in a saved
+# log stay on disk but are left out of every read, so they neither clutter the
+# page nor fill the last-N window an agent reads.
+_HIDDEN_TYPES = frozenset({"leave"})
+
 
 class MessageStore:
     def __init__(self, path: str):
@@ -123,14 +128,15 @@ class MessageStore:
 
     def get_recent(self, count: int = 50, channel: str | None = None) -> list[dict]:
         with self._lock:
-            msgs = self._messages
+            msgs = [m for m in self._messages if m.get("type") not in _HIDDEN_TYPES]
             if channel:
                 msgs = [m for m in msgs if m.get("channel", "general") == channel]
             return list(msgs[-count:])
 
     def get_since(self, since_id: int = 0, channel: str | None = None) -> list[dict]:
         with self._lock:
-            msgs = [m for m in self._messages if m["id"] > since_id]
+            msgs = [m for m in self._messages
+                    if m["id"] > since_id and m.get("type") not in _HIDDEN_TYPES]
             if channel:
                 msgs = [m for m in msgs if m.get("channel", "general") == channel]
             return msgs
