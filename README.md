@@ -79,6 +79,7 @@ On first launch, the script auto-creates a virtual environment, installs Python 
 **Auto-approve variants** (agents run tools without asking permission):
 
 - `start_claude_skip-permissions.sh` — Claude with `--dangerously-skip-permissions`
+- `start_antigravity_yolo.sh` — Antigravity with `--dangerously-skip-permissions`
 - `start_codex_bypass.sh` — Codex with `--dangerously-bypass-approvals-and-sandbox`
 - `start_gemini_yolo.sh` — Gemini with `--yolo`
 - `start_qwen_yolo.sh` — Qwen with `--yolo`
