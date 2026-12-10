@@ -400,6 +400,54 @@ function scheduleHistoryRender() {
     }
 }
 
+// Live messages that arrive while history is still drawing are shown at once, after
+// a hidden anchor; history batches go in above the anchor. They keep their own date
+// tracking until the history is done.
+let liveAnchor = null;
+let liveDates = {};
+let showingLiveDuringHistory = false;
+
+function showLiveDuringHistory(event) {
+    const container = document.getElementById('messages');
+    if (!liveAnchor || !liveAnchor.isConnected) {
+        liveAnchor = document.createElement('div');
+        liveAnchor.className = 'live-anchor';
+        liveAnchor.style.display = 'none';
+        container.appendChild(liveAnchor);
+        liveDates = {};
+    }
+    const historyDates = lastMessageDates;
+    lastMessageDates = liveDates;
+    showingLiveDuringHistory = true;
+    try {
+        handleServerEvent(event);
+    } finally {
+        showingLiveDuringHistory = false;
+        liveDates = lastMessageDates;
+        lastMessageDates = historyDates;
+    }
+}
+
+function finishLiveDuringHistory() {
+    if (!liveAnchor) return;
+    if (liveAnchor.isConnected) {
+        // A live day divider that repeats the day history ended on is not needed.
+        const seenChannel = new Set();
+        for (let el = liveAnchor.nextElementSibling; el; ) {
+            const next = el.nextElementSibling;
+            if (el.classList.contains('date-divider') && !seenChannel.has(el.dataset.channel)) {
+                seenChannel.add(el.dataset.channel);
+                if (el.dataset.date === lastMessageDates[el.dataset.channel]) el.remove();
+            }
+            el = next;
+        }
+        liveAnchor.remove();
+    }
+    Object.assign(lastMessageDates, liveDates);
+    liveAnchor = null;
+    liveDates = {};
+}
+
 function renderHistoryBatch() {
     historyScheduled = false;
     const fragment = document.createDocumentFragment();
@@ -408,13 +456,15 @@ function renderHistoryBatch() {
     }
     const breadcrumbs = [...fragment.querySelectorAll('.job-breadcrumb')];
     const container = document.getElementById('messages');
-    container.appendChild(fragment);
+    if (liveAnchor && liveAnchor.isConnected) container.insertBefore(fragment, liveAnchor);
+    else container.appendChild(fragment);
     for (const el of breadcrumbs) window._collapseJobBreadcrumbs?.(container, el);
     if (autoScroll) scrollToBottom(true);
     if (pendingHistory.length) {
         scheduleHistoryRender();
     } else if (historyReceived) {
         historyLoading = false;
+        finishLiveDuringHistory();
         soundEnabled = true;
         setHistoryIndicator(false);
         const events = pendingLiveEvents;
@@ -427,13 +477,20 @@ function renderHistoryBatch() {
 // --- WebSocket ---
 
 function handleServerEvent(event) {
-    if (historyLoading && ['message', 'edit', 'message_update', 'delete', 'clear', 'channel_renamed', 'agent_renamed'].includes(event.type)) {
+    if (historyLoading && event.type === 'message' && !showingLiveDuringHistory) {
+        // A new message is shown now, not after the whole history has drawn.
+        showLiveDuringHistory(event);
+        return;
+    }
+    if (historyLoading && !showingLiveDuringHistory
+            && ['edit', 'message_update', 'delete', 'clear', 'channel_renamed', 'agent_renamed'].includes(event.type)) {
         pendingLiveEvents.push(event);
         return;
     }
     if (event.type === 'history') {
+        // Take the whole history in before drawing it. Drawing as it arrives made the
+        // connection wait on the drawing, and a new message queued behind it all.
         pendingHistory.push(...event.messages);
-        scheduleHistoryRender();
         return;
     }
     if (event.type === 'history_complete') {
@@ -670,6 +727,9 @@ function handleServerEvent(event) {
 }
 
 function connectWebSocket() {
+    if (liveAnchor && liveAnchor.isConnected) liveAnchor.remove();
+    liveAnchor = null;
+    liveDates = {};
     historyGeneration++;
     historyScheduled = false;
     historyLoading = true;
@@ -751,6 +811,7 @@ function maybeInsertDateDivider(container, msg) {
         const divider = document.createElement('div');
         divider.className = 'date-divider';
         divider.dataset.channel = channel;
+        divider.dataset.date = msgDate;
         divider.innerHTML = `<span>${formatDateDivider(msgDate)}</span>`;
         if (channel !== activeChannel) {
             divider.style.display = 'none';

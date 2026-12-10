@@ -999,6 +999,48 @@ def _on_registry_change():
 
 # --- WebSocket ---
 
+# Each page gets one writer. Everything sent to the page (its history, live messages,
+# status) goes into its queue in order and one task writes it out. A broadcast never
+# waits on a slow page, and two parts of the server never write to the same socket
+# at once. A page that stops reading is closed; it reconnects and reloads.
+_PAGE_QUEUE_LIMIT = 20000
+
+
+def _attach_page_writer(websocket: WebSocket) -> asyncio.Task:
+    queue: asyncio.Queue = asyncio.Queue()
+    raw_send = websocket.send_text
+
+    async def writer():
+        while True:
+            data = await queue.get()
+            if data is None:
+                return
+            try:
+                await raw_send(data)
+            except Exception:
+                ws_clients.discard(websocket)
+                return
+
+    task = asyncio.create_task(writer())
+
+    async def send_text(data: str):
+        if task.done():
+            raise RuntimeError("this page's connection has closed")
+        if queue.qsize() >= _PAGE_QUEUE_LIMIT:
+            ws_clients.discard(websocket)
+            task.cancel()
+            try:
+                await websocket.close(code=1013, reason="not reading")
+            except Exception:
+                pass
+            raise RuntimeError("this page stopped reading")
+        queue.put_nowait(data)
+
+    websocket.send_text = send_text
+    websocket._page_writer_stop = lambda: queue.put_nowait(None)
+    return task
+
+
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
     # --- Security: validate session token on WebSocket connect ---
@@ -1011,6 +1053,7 @@ async def websocket_endpoint(websocket: WebSocket):
         return
 
     await websocket.accept()
+    _attach_page_writer(websocket)
     ws_clients.add(websocket)
 
     # Send settings
@@ -1402,6 +1445,10 @@ async def websocket_endpoint(websocket: WebSocket):
     except Exception:
         ws_clients.discard(websocket)
         log.exception("WebSocket error")
+    finally:
+        stop = getattr(websocket, "_page_writer_stop", None)
+        if stop:
+            stop()
 
 
 # --- REST endpoints ---

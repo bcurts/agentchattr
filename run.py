@@ -159,7 +159,12 @@ def main():
     print(f"  Agents auto-trigger on @mention")
     print(f"\n  Session token: {session_token}\n")
 
-    uvicorn.run(app, host=host, port=port, log_level="info")
+    # websockets-sansio, where this uvicorn has it: the older "websockets"
+    # implementation fails an internal check when it waits on a slow page from two
+    # places at once, and stops sending to it.
+    import uvicorn.config as _uvicorn_config
+    ws_impl = "websockets-sansio" if "websockets-sansio" in getattr(_uvicorn_config, "WS_PROTOCOLS", {}) else "auto"
+    uvicorn.run(app, host=host, port=port, log_level="info", ws=ws_impl)
 
 
 if __name__ == "__main__":
