@@ -1957,7 +1957,36 @@ function updateTyping(agent, active) {
 
 let pendingChannelSwitch = null;
 
+function renderModelControls(controls) {
+    const container = document.getElementById('model-controls');
+    const fields = [];
+    for (const [name, control] of Object.entries(controls)) {
+        const field = document.createElement('div');
+        field.className = 'settings-field';
+        const label = document.createElement('label');
+        const select = document.createElement('select');
+        select.id = 'model-choice-' + name;
+        label.htmlFor = select.id;
+        label.textContent = name + ' model' + (control.api ? ' · next request' : ' · next CLI launch');
+        select.title = 'Model for all instances of ' + name;
+        select.add(new Option(control.default || 'Provider default', ''));
+        for (const model of control.options) select.add(new Option(model, model));
+        select.value = control.selected;
+        select.addEventListener('change', () => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({type: 'set_model', agent: name, model: select.value}));
+            }
+            // The server echoes the persisted value to every browser.
+            select.value = control.selected;
+        });
+        field.append(label, select);
+        fields.push(field);
+    }
+    container.replaceChildren(...fields);
+}
+
 function applySettings(data) {
+    if (data.model_controls) renderModelControls(data.model_controls);
     if (data.title) {
         document.getElementById('room-title').textContent = data.title;
         // Tab title carries both names, so several servers are distinguishable

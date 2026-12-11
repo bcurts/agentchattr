@@ -21,6 +21,7 @@ INCLUDE_FILES = [
     "jobs.py",
     "mcp_bridge.py",
     "mcp_proxy.py",
+    "model_selection.py",
     "registry.py",
     "router.py",
     "rules.py",
