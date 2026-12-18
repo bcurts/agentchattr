@@ -16,7 +16,7 @@ function attachmentMarkup(att, pending = false) {
     const name = escapeHtml(att.name || 'Attachment').replace(/"/g, '&quot;');
     const url = escapeHtml(att.url);
     if (attachmentIsImage(att)) {
-        return `<img src="${url}" alt="${name}" onclick="openImageModal('${url}')" title="${name}">`;
+        return `<img src="${url}" alt="${name}" loading="lazy" decoding="async" onclick="openImageModal('${url}')" title="${name}">`;
     }
     const filename = att.name || '';
     const type = filename.lastIndexOf('.') > 0 ? filename.split('.').pop().toUpperCase() : 'FILE';

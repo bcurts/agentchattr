@@ -287,16 +287,15 @@ header h1 {
     50% { opacity: 1; }
 }
 
-/* Working state — rotating border in agent color */
-@property --border-angle {
-    syntax: "<angle>";
-    initial-value: 0deg;
-    inherits: false;
-}
-
+/* Working state — rotating border in agent color.
+   The gradient square turns with a transform, which the compositor runs on its
+   own. Animating a custom property instead made the page restyle on every frame:
+   with the full history in the page that cost several CPU cores per open tab. */
 .status-pill.working {
     position: relative;
     border-color: transparent;
+    isolation: isolate;
+    overflow: hidden;
 }
 
 .status-pill.working .status-dot { background: var(--online); }
@@ -304,24 +303,34 @@ header h1 {
 .status-pill.working::before {
     content: '';
     position: absolute;
-    inset: -1.5px;
-    border-radius: inherit;
-    padding: 1.5px;
+    left: 50%;
+    top: 50%;
+    width: 400px;
+    height: 400px;
+    margin: -200px 0 0 -200px;
+    z-index: -2;
     background: conic-gradient(
-        from var(--border-angle),
         var(--agent-color, #4ade80),
         transparent 40%,
         transparent 60%,
         var(--agent-color, #4ade80)
     );
-    -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    -webkit-mask-composite: xor;
-    mask-composite: exclude;
     animation: spin-border 2s linear infinite;
+    will-change: transform;
+}
+
+/* The pill's own fill, inset by the ring's width, so only the ring shows. */
+.status-pill.working::after {
+    content: '';
+    position: absolute;
+    inset: 1.5px;
+    border-radius: inherit;
+    z-index: -1;
+    background: linear-gradient(var(--bg-subtle), var(--bg-subtle)), var(--bg-header);
 }
 
 @keyframes spin-border {
-    to { --border-angle: 360deg; }
+    to { transform: rotate(360deg); }
 }
 
 .settings-btn {
