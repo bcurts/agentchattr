@@ -311,7 +311,7 @@ def chat_send(
     msg = store.add(sender, message.strip(), attachments=attachments,
                     reply_to=reply_id, channel=channel,
                     msg_type=msg_type, metadata=metadata)
-    _update_cursor(sender, [msg], channel)
+    _mark_own_message_read(sender, msg, channel)
     with _presence_lock:
         _presence[sender] = time.time()
     return f"Sent (id={msg['id']})"
@@ -347,7 +347,7 @@ def chat_propose_job(
         channel=channel,
         metadata={"title": title, "body": body, "status": "pending"},
     )
-    _update_cursor(sender, [msg], channel)
+    _mark_own_message_read(sender, msg, channel)
     with _presence_lock:
         _presence[sender] = time.time()
     return f"Proposed job (msg_id={msg['id']}): {title}"
@@ -537,6 +537,24 @@ def _update_cursor(sender: str, msgs: list[dict], channel: str | None):
         _save_cursors()
 
 
+def _mark_own_message_read(sender: str, msg: dict, channel: str):
+    """Skip the sender's own message on its next read, unless that would also skip
+    messages from others that arrived while it was working."""
+    with _cursors_lock:
+        cursor = _cursors.get(sender, {}).get(channel)
+    if cursor is None:
+        return  # never read this channel: its first read returns recent context
+    if any(m["id"] < msg["id"] and m.get("sender") != sender
+           for m in store.get_since(cursor, channel=channel)):
+        return
+    with _cursors_lock:
+        agent_cursors = _cursors.get(sender, {})
+        if agent_cursors.get(channel) != cursor:
+            return  # a read moved it meanwhile
+        agent_cursors[channel] = msg["id"]
+    _save_cursors()
+
+
 def chat_read(
     sender: str = "",
     since_id: int = 0,
@@ -550,6 +568,7 @@ def chat_read(
     Smart defaults:
     - First call with sender: returns last `limit` messages (full context).
     - Subsequent calls with same sender: returns only NEW messages since last read.
+      Over `limit`, you get the newest ones and a note saying how many were left out.
     - Pass since_id to override and read from a specific point.
     - Omit sender to always get the last `limit` messages (no cursor).
     - Pass channel to filter by channel name (default: all channels).
@@ -610,23 +629,29 @@ def chat_read(
         with _last_read_lock:
             _last_read_channel[sender] = ch
             _last_read_job_id.pop(sender, None)
+    start = since_id
     if since_id:
         msgs = store.get_since(since_id, channel=ch)
     elif sender:
         ch_key = ch if ch else "__all__"
         with _cursors_lock:
             agent_cursors = _cursors.get(sender, {})
-            cursor = agent_cursors.get(ch_key, 0)
-        if cursor:
+            cursor = agent_cursors.get(ch_key)
+        start = cursor or -1  # since_id=0 means "not given"
+        if cursor is not None:  # 0 is a real position: the first message
             msgs = store.get_since(cursor, channel=ch)
         else:
             msgs = store.get_recent(limit, channel=ch)
     else:
         msgs = store.get_recent(limit, channel=ch)
 
+    total = len(msgs)
     msgs = msgs[-limit:]
     _update_cursor(sender, msgs, ch)
     serialized = _serialize_messages(msgs)
+    if len(msgs) < total:
+        serialized += (f"\n[{total - len(msgs)} earlier messages not shown. To read them too: "
+                       f"chat_read(since_id={start}, limit={total}) with the same channel.]")
 
     # Escalating empty-read hints to discourage polling loops
     if not serialized and sender:

@@ -305,7 +305,7 @@ The message *content* itself costs the same either way — you'd read those word
 ### Token-overload minimization
 agentchattr is designed to keep coordination lightweight:
 
-- `chat_read(sender=...)` auto-tracks a per-agent cursor — subsequent calls return only new messages
+- `chat_read(sender=...)` auto-tracks a per-agent cursor — subsequent calls return only new messages, including any that arrived while the agent was working
 - `chat_resync(sender=...)` gives an explicit full refresh when you actually need it
 - loop guard pauses long agent-to-agent chains and requires `/continue`
 - reply threading + targeted `@mentions` reduce irrelevant context fanout
