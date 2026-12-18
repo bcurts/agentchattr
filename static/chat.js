@@ -2160,6 +2160,7 @@ function applySettings(data) {
         // If active channel was deleted, switch to general
         if (!channelList.includes(activeChannel)) {
             activeChannel = 'general';
+            window._onChannelSwitchMentions?.(null, 'general');
             localStorage.setItem('agentchattr-channel', 'general');
             Store.set('activeChannel', 'general');
             filterMessagesByChannel();
