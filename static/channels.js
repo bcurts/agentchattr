@@ -107,9 +107,76 @@ function renderChannelTabs() {
 // Sidebar (Discord/Slack-style vertical list)
 // ---------------------------------------------------------------------------
 
+// --- Drag a channel to reorder the sidebar list ---
+// Press on a row and move it: a line shows where it will land. The order is saved
+// on the server, so every page shows it.
+let _channelDrag = null;     // { name, row, startY, moved, target, after }
+let _sidebarRenderPending = false;
+let _suppressRowClick = false;
+
+function _clearDropMarks(list) {
+    list.querySelectorAll('.drop-before, .drop-after').forEach(r => r.classList.remove('drop-before', 'drop-after'));
+}
+
+function _startChannelDrag(e, row, name) {
+    if (e.button !== 0 || e.target.closest('.channel-sidebar-row-actions')) return;
+    _channelDrag = { name, row, startY: e.clientY, moved: false, target: null, after: false };
+    window.addEventListener('pointermove', _moveChannelDrag);
+    window.addEventListener('pointerup', _endChannelDrag, { once: true });
+}
+
+function _moveChannelDrag(e) {
+    const d = _channelDrag;
+    if (!d) return;
+    if (!d.moved) {
+        if (Math.abs(e.clientY - d.startY) < 5) return;
+        d.moved = true;
+        d.row.classList.add('dragging');
+        document.body.classList.add('channel-dragging');
+    }
+    const list = document.getElementById('channel-sidebar-list');
+    _clearDropMarks(list);
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.channel-sidebar-row');
+    if (!over || over === d.row || !list.contains(over)) { d.target = null; return; }
+    const r = over.getBoundingClientRect();
+    d.target = over.dataset.channel;
+    d.after = e.clientY > r.top + r.height / 2;
+    over.classList.add(d.after ? 'drop-after' : 'drop-before');
+}
+
+function _endChannelDrag() {
+    window.removeEventListener('pointermove', _moveChannelDrag);
+    const d = _channelDrag;
+    _channelDrag = null;
+    if (!d) return;
+    document.body.classList.remove('channel-dragging');
+    d.row.classList.remove('dragging');
+    const list = document.getElementById('channel-sidebar-list');
+    if (list) _clearDropMarks(list);
+    if (d.moved) {
+        _suppressRowClick = true;  // the click that ends a drag is not a channel switch
+        setTimeout(() => { _suppressRowClick = false; }, 0);
+    }
+    if (d.moved && d.target && d.target !== d.name) {
+        const order = window.channelList.filter(n => n !== d.name);
+        order.splice(order.indexOf(d.target) + (d.after ? 1 : 0), 0, d.name);
+        window.channelList = order;
+        if (window.ws && window.ws.readyState === 1) {
+            window.ws.send(JSON.stringify({ type: 'channel_reorder', channels: order }));
+        }
+        _sidebarRenderPending = true;
+    }
+    if (_sidebarRenderPending) {
+        _sidebarRenderPending = false;
+        renderChannelTabs();
+    }
+}
+
 function renderChannelSidebar() {
     const list = document.getElementById('channel-sidebar-list');
     if (!list) return;
+    // Never rebuild the list under a drag; draw it once the drag ends.
+    if (_channelDrag) { _sidebarRenderPending = true; return; }
 
     // Preserve inline create/rename if present
     const existingCreate = list.querySelector('.channel-inline-create');
@@ -153,9 +220,11 @@ function renderChannelSidebar() {
         }
 
         row.onclick = (e) => {
+            if (_suppressRowClick) return;
             if (e.target.closest('.channel-sidebar-row-actions')) return;
             if (name !== window.activeChannel) switchChannel(name);
         };
+        row.addEventListener('pointerdown', (e) => _startChannelDrag(e, row, name));
 
         list.appendChild(row);
     }

@@ -1397,6 +1397,15 @@ async def websocket_endpoint(websocket: WebSocket):
                 _save_settings()
                 await broadcast_settings()
 
+            elif event.get("type") == "channel_reorder":
+                # The same channels in a new order (dragged in the sidebar).
+                order = [str(c).strip().lower() for c in (event.get("channels") or [])]
+                if sorted(order) != sorted(room_settings["channels"]) or len(set(order)) != len(order):
+                    continue
+                room_settings["channels"] = order
+                _save_settings()
+                await broadcast_settings()
+
             elif event.get("type") == "channel_rename":
                 old_name = (event.get("old_name") or "").strip().lower()
                 new_name = (event.get("new_name") or "").strip().lower()

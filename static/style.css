@@ -4565,3 +4565,9 @@ a.file-attachment:hover { border-color: var(--accent); }
     50% { box-shadow: 0 0 8px 2px var(--accent); }
 }
 .help-pulse { animation: helpPulse 1s ease 3; }
+
+/* Dragging a channel to reorder the sidebar list */
+.channel-sidebar-row.dragging { opacity: 0.45; }
+.channel-sidebar-row.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.channel-sidebar-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+body.channel-dragging, body.channel-dragging * { cursor: grabbing !important; user-select: none; }
