@@ -14,8 +14,16 @@ let agentConfig = {};  // { name: { color, label } } — registered instances (u
 let baseColors = {};   // { name: { color, label } } — base agent colors (for message coloring)
 let todos = {};  // { msg_id: "todo" | "done" }
 let rules = [];  // array of rule objects from server
-let activeMentions = new Set();  // agent names with pre-@ toggled on (for the active channel)
-let _channelMentions = {};  // channel -> array of toggled agent names (per-channel memory of activeMentions)
+// Sticky @-tags per channel: the agents you tagged last in a channel are tagged again
+// on your next untagged message there. Saved, so a reload keeps them.
+const CHANNEL_MENTIONS_KEY = 'agentchattr-channel-mentions';
+// Saved only when you tag or click a tag button; visiting a channel saves nothing.
+const _savedMentions = (() => {
+    try { return JSON.parse(localStorage.getItem(CHANNEL_MENTIONS_KEY) || '{}') || {}; } catch (e) { return {}; }
+})();
+let _channelMentions = { ..._savedMentions };
+let activeMentions = new Set(_channelMentions[localStorage.getItem('agentchattr-channel') || 'general'] || []);
+let _historyMentions = {};  // channel -> agents your newest loaded message there tagged
 let replyingTo = null;  // { id, sender, text } or null
 let unreadCount = 0;    // messages received while scrolled up
 let lastMessageDate = null;  // track date for dividers (general channel)
@@ -36,6 +44,60 @@ Object.defineProperty(window, 'activeChannel', { get() { return activeChannel; }
 Object.defineProperty(window, 'channelList', { get() { return channelList; }, set(v) { channelList = v; } });
 Object.defineProperty(window, 'channelUnread', { get() { return channelUnread; }, set(v) { channelUnread = v; } });
 window._setActiveChannel = function(v) { activeChannel = v; };
+
+function persistChannelMentions(channel, names) {
+    _channelMentions[channel] = [...names];
+    _savedMentions[channel] = [...names];
+    try { localStorage.setItem(CHANNEL_MENTIONS_KEY, JSON.stringify(_savedMentions)); } catch (e) {}
+}
+
+// Tags stay remembered while an agent is away, but only connected agents are tagged.
+function connectedMentions() {
+    return [...activeMentions].filter(n => n in agentConfig);
+}
+
+function saveChannelMentions() {
+    persistChannelMentions(activeChannel, activeMentions);
+}
+
+// Agents tagged in a message.
+function taggedAgents(text) {
+    const out = [];
+    for (const m of String(text || '').matchAll(/@([\w][\w-]*)/g)) {
+        const name = m[1].toLowerCase();
+        if (agentConfig[name] && !out.includes(name)) out.push(name);
+    }
+    return out;
+}
+
+// You tagged these agents in this channel: they become its sticky tags.
+function rememberChannelTags(channel, names) {
+    if (!names.length) return;
+    if (channel === activeChannel) {
+        activeMentions = new Set(names);
+        for (const btn of document.querySelectorAll('.mention-toggle')) {
+            btn.classList.toggle('active', activeMentions.has(btn.dataset.agent));
+        }
+        saveChannelMentions();
+        updateSchedulePopoverState();
+    } else {
+        persistChannelMentions(channel, names);
+    }
+}
+
+// Channels with nothing saved yet start from the last message you tagged agents in.
+function adoptHistoryMentions() {
+    for (const [channel, names] of Object.entries(_historyMentions)) {
+        if (channel in _savedMentions) continue;
+        _channelMentions[channel] = [...names];
+        if (channel === activeChannel && activeMentions.size === 0) {
+            activeMentions = new Set(names);
+            for (const btn of document.querySelectorAll('.mention-toggle')) {
+                btn.classList.toggle('active', activeMentions.has(btn.dataset.agent));
+            }
+        }
+    }
+}
 window._setPendingChannelSwitch = function(v) { pendingChannelSwitch = v; };
 // scrollToBottom is set after function definition (see below)
 Object.defineProperty(window, 'username', { get() { return username; } });
@@ -472,6 +534,7 @@ function renderHistoryBatch() {
         pendingLiveEvents = [];
         for (const event of events) handleServerEvent(event);
         if (autoScroll) scrollToBottom(true);
+        adoptHistoryMentions();
         fillChannelIfShort();
     }
 }
@@ -727,6 +790,11 @@ function handleServerEvent(event) {
         if (_channelMentions[event.old_name] !== undefined) {
             _channelMentions[event.new_name] = _channelMentions[event.old_name];
             delete _channelMentions[event.old_name];
+        }
+        if (_savedMentions[event.old_name] !== undefined) {
+            persistChannelMentions(event.new_name, _savedMentions[event.old_name]);
+            delete _savedMentions[event.old_name];
+            localStorage.setItem(CHANNEL_MENTIONS_KEY, JSON.stringify(_savedMentions));
         }
         if (pendingChannelSwitch === event.old_name) {
             pendingChannelSwitch = event.new_name;
@@ -1057,6 +1125,11 @@ function appendMessage(msg, options = {}) {
 
         // Update last mentioned agent if message is from user (Ben)
         if (msg.sender.toLowerCase() === username.toLowerCase()) {
+            const tagged = taggedAgents(msg.text);
+            if (tagged.length) {
+                if (options.history) _historyMentions[msgChannel] = tagged;
+                else rememberChannelTags(msgChannel, tagged);
+            }
             const mentions = msg.text.match(/@(\w[\w-]*)/g);
             if (mentions) {
                 const lastMention = mentions[mentions.length - 1].slice(1).toLowerCase();
@@ -2663,11 +2736,14 @@ function sendMessage() {
             return;
         }
     }
+    if (text && !skipMentions) {
+        const typed = taggedAgents(text);
+        if (typed.length) rememberChannelTags(activeChannel, typed);
+    }
     if (activeMentions.size > 0 && text && !skipMentions) {
-        const prefix = [...activeMentions].map(n => `@${n}`).join(' ');
         // Only prepend if user didn't already @mention these agents
         const lower = text.toLowerCase();
-        const missing = [...activeMentions].filter(n => !lower.includes(`@${n}`));
+        const missing = connectedMentions().filter(n => !lower.includes(`@${n}`));
         if (missing.length > 0) {
             text = missing.map(n => `@${n}`).join(' ') + ' ' + text;
         }
@@ -3260,11 +3336,6 @@ function buildMentionToggles() {
     const container = document.getElementById('mention-toggles');
     container.innerHTML = '';
 
-    // Prune stale mentions for agents no longer in config
-    for (const name of activeMentions) {
-        if (!(name in agentConfig)) activeMentions.delete(name);
-    }
-
     for (const [name, cfg] of Object.entries(agentConfig)) {
         if (cfg.state === 'pending') continue;  // skip pending instances
         const btn = document.createElement('button');
@@ -3285,6 +3356,7 @@ function buildMentionToggles() {
                 activeMentions.add(name);
                 btn.classList.add('active');
             }
+            saveChannelMentions();
             updateSchedulePopoverState();
         };
         container.appendChild(btn);
@@ -3973,7 +4045,7 @@ function updateSchedulePopoverState() {
     const text = input ? input.value.trim() : '';
     const mentionMatches = text.match(/@(\w[\w-]*)/g) || [];
     const targets = new Set(mentionMatches.map(m => m.slice(1)));
-    for (const name of activeMentions) targets.add(name);
+    for (const name of connectedMentions()) targets.add(name);
 
     let problem = '';
     if (targets.size === 0) {
@@ -4006,7 +4078,7 @@ async function submitSchedulePopover() {
     // Gather targets
     const mentionMatches = text.match(/@(\w[\w-]*)/g) || [];
     const targets = new Set(mentionMatches.map(m => m.slice(1)));
-    for (const name of activeMentions) targets.add(name);
+    for (const name of connectedMentions()) targets.add(name);
     let prompt = text.replace(/@\w[\w-]*/g, '').trim();
 
     const errEl = document.getElementById('sched-pop-error');

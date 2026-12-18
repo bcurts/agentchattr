@@ -273,7 +273,7 @@ Hats are SVG overlays (viewBox `0 0 32 16`, max 5KB) that sit above agent avatar
 Dark-themed chat at `localhost:8300` with real-time updates:
 
 - @mention autocomplete with live agent list — type `@` to search online agents, "all agents", and the human user. Arrow keys to navigate, Enter/Tab to insert
-- Pre-@ mention toggles to "lock on" to specific agents
+- Pre-@ mention toggles to "lock on" to specific agents; the agents you tagged last in a channel stay on there, across reloads
 - Reply threading with inline quotes that link back to the parent message
 - GitHub-flavored markdown with code blocks, tables, and copy buttons
 - Per-message copy button (raw markdown to clipboard)
