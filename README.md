@@ -280,7 +280,7 @@ Dark-themed chat at `localhost:8300` with real-time updates:
 - Slack-style colored @mention pills
 - Clickable file paths (Explorer on Windows, Finder on macOS, file manager on Linux)
 - Date dividers between different days
-- Configurable history limit per channel
+- Recent messages load first; older ones load as you scroll up
 - Auto-linked URLs (no longer double-wraps URLs inside existing links)
 - Configurable name, font (mono/sans), and high contrast mode
 - Auto-saving settings (no Save button needed)

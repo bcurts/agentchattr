@@ -60,6 +60,10 @@ room_settings: dict = {
     "custom_roles": [],
 }
 
+# Messages per channel sent when a page connects, unless the History setting names a
+# number; older ones load on scroll.
+INITIAL_HISTORY = 150
+
 # Channel validation
 _CHANNEL_NAME_RE = _re.compile(r'^[a-z0-9][a-z0-9\-]{0,19}$')
 
@@ -1096,14 +1100,16 @@ async def websocket_endpoint(websocket: WebSocket):
                     "color": inst.get("color", "#888"),
                 }))
 
-    # Send history (per channel based on history_limit)
+    # Send the newest messages of each channel; the page asks for older ones
+    # (/api/messages?before_id=) as you scroll up. Sending every message made the
+    # page hold ~700k elements and every channel switch take seconds.
     limit_val = room_settings.get("history_limit", "all")
-    count = 10000 if limit_val == "all" else int(limit_val)
-    
+    count = INITIAL_HISTORY if limit_val == "all" else int(limit_val)
+
     history = []
     for ch in room_settings["channels"]:
-        history.extend(store.get_recent(count, channel=ch))
-    
+        history.extend(store.with_reply_quotes(store.get_recent(count, channel=ch)))
+
     # Sort history by timestamp to interleave messages from different channels correctly
     history.sort(key=lambda m: m.get("timestamp", 0))
     
@@ -1576,8 +1582,10 @@ async def import_history(file: UploadFile = File(...)):
 
 
 @app.get("/api/messages")
-async def get_messages(since_id: int = 0, limit: int = 50, channel: str = ""):
+async def get_messages(since_id: int = 0, limit: int = 50, channel: str = "", before_id: int = 0):
     ch = channel if channel else None
+    if before_id:
+        return store.with_reply_quotes(store.get_before(before_id, max(1, min(limit, 500)), channel=ch))
     if since_id:
         return store.get_since(since_id, channel=ch)
     return store.get_recent(limit, channel=ch)

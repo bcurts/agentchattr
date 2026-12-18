@@ -472,8 +472,90 @@ function renderHistoryBatch() {
         pendingLiveEvents = [];
         for (const event of events) handleServerEvent(event);
         if (autoScroll) scrollToBottom(true);
+        fillChannelIfShort();
     }
 }
+
+// --- Older messages, loaded on demand ---
+// The server sends only the newest messages of each channel; scrolling near the top
+// fetches the page before the oldest one shown, and inserts it above without moving
+// what you are looking at.
+const OLDER_PAGE = 150;
+const olderState = {};  // channel -> { loading, done }
+
+async function loadOlderMessages(channel = activeChannel, waitIfBusy = false) {
+    const st = olderState[channel] || (olderState[channel] = { loading: null, done: false });
+    if (st.loading) return waitIfBusy ? st.loading : false;
+    if (st.done || historyLoading) return false;
+    st.loading = (async () => {
+        const container = document.getElementById('messages');
+        const first = container.querySelector(`.message[data-channel="${CSS.escape(channel)}"]`);
+        if (!first || !Number(first.dataset.id)) { st.done = true; return false; }
+        let msgs;
+        try {
+            const res = await fetch(`/api/messages?channel=${encodeURIComponent(channel)}&before_id=${Number(first.dataset.id)}&limit=${OLDER_PAGE}`,
+                { headers: { 'X-Session-Token': SESSION_TOKEN } });
+            if (!res.ok) return false;
+            msgs = await res.json();
+        } catch (e) {
+            return false;
+        }
+        if (msgs.length < OLDER_PAGE) st.done = true;
+        if (!msgs.length || !first.isConnected) return false;
+
+        // Render the batch with its own day dividers.
+        const fragment = document.createDocumentFragment();
+        const savedDate = lastMessageDates[channel];
+        lastMessageDates[channel] = undefined;
+        for (const msg of msgs) appendMessage(msg, { history: true, container: fragment });
+        const batchLastDate = lastMessageDates[channel];
+        lastMessageDates[channel] = savedDate;
+
+        // Keep the message you are looking at where it is: note it before changing anything.
+        const timeline = document.getElementById('timeline');
+        let seen = null, seenTop = 0;
+        if (channel === activeChannel) {
+            const viewTop = timeline.getBoundingClientRect().top;
+            for (const el of container.querySelectorAll(`.message[data-channel="${CSS.escape(channel)}"]`)) {
+                const top = el.getBoundingClientRect().top;
+                if (top >= viewTop) { seen = el; seenTop = top; break; }
+            }
+        }
+        // The divider above the old first message repeats the batch's last day: drop it.
+        let insertAt = first;
+        const prev = first.previousElementSibling;
+        if (prev && prev.classList.contains('date-divider') && prev.dataset.channel === channel) {
+            if (prev.dataset.date === batchLastDate) prev.remove();
+            else insertAt = prev;
+        }
+        const breadcrumbs = [...fragment.querySelectorAll('.job-breadcrumb')];
+        // Chrome's own scroll anchoring would also move the view, a frame later; one
+        // correction only, so it is off while this one is made.
+        timeline.style.overflowAnchor = 'none';
+        container.insertBefore(fragment, insertAt);
+        for (const el of breadcrumbs) window._collapseJobBreadcrumbs?.(container, el);
+        if (seen) timeline.scrollTo({ top: timeline.scrollTop + seen.getBoundingClientRect().top - seenTop, behavior: 'instant' });
+        requestAnimationFrame(() => requestAnimationFrame(() => { timeline.style.overflowAnchor = ''; }));
+        return true;
+    })();
+    try {
+        return await st.loading;
+    } finally {
+        st.loading = null;
+    }
+}
+
+// A channel shorter than the window cannot be scrolled up, so fill it until it can.
+async function fillChannelIfShort() {
+    const timeline = document.getElementById('timeline');
+    const channel = activeChannel;
+    for (let i = 0; i < 10 && channel === activeChannel; i++) {
+        if (timeline.scrollHeight > timeline.clientHeight + 200) break;
+        if (!(await loadOlderMessages(channel))) break;
+        if (autoScroll) scrollToBottom(true);
+    }
+}
+window.fillChannelIfShort = fillChannelIfShort;
 
 // --- WebSocket ---
 
@@ -1012,6 +1094,11 @@ function appendMessage(msg, options = {}) {
                 const truncated = parentText.length > 80 ? parentText.slice(0, 80) + '...' : parentText;
                 const parentColor = parentEl.querySelector('.msg-sender')?.style.color || 'var(--text-dim)';
                 replyHtml = `<div class="reply-quote" onclick="scrollToMessage(${msg.reply_to})"><span class="reply-sender" style="color: ${parentColor}">${escapeHtml(parentSender)}</span> ${escapeHtml(truncated)}</div>`;
+            } else if (msg.reply_quote) {
+                // The parent is older than what the page has loaded; the server sent its opening.
+                const q = msg.reply_quote;
+                const qText = q.text.length > 80 ? q.text.slice(0, 80) + '...' : q.text;
+                replyHtml = `<div class="reply-quote" onclick="scrollToMessage(${Number(msg.reply_to)})"><span class="reply-sender" style="color: ${getColor(q.sender)}">${escapeHtml(q.sender)}</span> ${escapeHtml(qText)}</div>`;
             }
         }
 
@@ -2732,6 +2819,7 @@ function setupScroll() {
         }
         updateScrollAnchor();
         dayFloatOnScroll();
+        if (timeline.scrollTop < 800) loadOlderMessages(activeChannel);
     });
 
     // Keep pinned to bottom when content changes (e.g. images load)
@@ -2830,8 +2918,14 @@ function cancelReply() {
     if (el) el.remove();
 }
 
-function scrollToMessage(msgId) {
-    const el = document.querySelector(`.message[data-id="${msgId}"]`);
+async function scrollToMessage(msgId) {
+    const find = () => document.querySelector(`.message[data-id="${msgId}"]`);
+    let el = find();
+    // Older than what is loaded: load earlier pages of this channel until it shows up.
+    for (let i = 0; !el && i < 60; i++) {
+        if (!(await loadOlderMessages(activeChannel, true))) break;
+        el = find();
+    }
     if (!el) return;
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     el.classList.add('highlight');

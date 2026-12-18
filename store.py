@@ -133,6 +133,34 @@ class MessageStore:
                 msgs = [m for m in msgs if m.get("channel", "general") == channel]
             return list(msgs[-count:])
 
+    def get_before(self, before_id: int, count: int = 150, channel: str | None = None) -> list[dict]:
+        """The `count` newest messages older than `before_id`, oldest first."""
+        with self._lock:
+            msgs = [m for m in self._messages
+                    if m["id"] < before_id and m.get("type") not in _HIDDEN_TYPES
+                    and (not channel or m.get("channel", "general") == channel)]
+            return list(msgs[-count:]) if count > 0 else []
+
+    def with_reply_quotes(self, msgs: list[dict]) -> list[dict]:
+        """Copies of `msgs` where a reply whose parent is not among them carries the
+        parent's sender and opening text, so the page can quote it without having
+        the parent loaded."""
+        have = {m["id"] for m in msgs}
+        wanted = {m["reply_to"] for m in msgs
+                  if m.get("reply_to") is not None and m["reply_to"] not in have}
+        if not wanted:
+            return msgs
+        with self._lock:
+            parents = {m["id"]: m for m in self._messages if m["id"] in wanted}
+        out = []
+        for m in msgs:
+            parent = parents.get(m.get("reply_to"))
+            if parent is not None:
+                m = {**m, "reply_quote": {"sender": parent.get("sender", ""),
+                                          "text": (parent.get("text") or "")[:120]}}
+            out.append(m)
+        return out
+
     def get_since(self, since_id: int = 0, channel: str | None = None) -> list[dict]:
         with self._lock:
             msgs = [m for m in self._messages

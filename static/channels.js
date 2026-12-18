@@ -378,6 +378,7 @@ function switchChannel(name) {
     }
     window.scrollToBottom();
     if (typeof dayFloatRefresh === 'function') dayFloatRefresh();
+    window.fillChannelIfShort?.();
 }
 
 function filterMessagesByChannel() {
