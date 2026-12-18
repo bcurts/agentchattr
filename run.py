@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import re
 import secrets
 import sys
 import threading
@@ -98,6 +99,10 @@ def main():
 
     static_dir = ROOT / "static"
 
+    def _stamp_version(m):
+        f = static_dir / m.group(1)
+        return f"/static/{m.group(1)}?v={int(f.stat().st_mtime)}" if f.is_file() else m.group(0)
+
     @app.get("/")
     async def index():
         # Read index.html fresh each request so changes take effect without restart.
@@ -105,6 +110,9 @@ def main():
         # This is safe: same-origin policy prevents cross-origin pages from reading
         # the response body, so only the user's own browser tab gets the token.
         html = (static_dir / "index.html").read_text("utf-8")
+        # Version each script and stylesheet by its modified time, so a changed file
+        # is never served from the browser's cache.
+        html = re.sub(r"/static/([\w./-]+)\?v=\d+", _stamp_version, html)
         injected = html.replace(
             "</head>",
             f'<script>window.__SESSION_TOKEN__="{session_token}";</script>\n</head>',
