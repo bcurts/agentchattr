@@ -13,6 +13,7 @@ import threading
 from pathlib import Path
 
 from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.transport_security import TransportSecuritySettings
 
 log = logging.getLogger(__name__)
 
@@ -917,6 +918,13 @@ def _create_server(port: int) -> FastMCP:
         port=port,
         log_level="ERROR",
         instructions=_MCP_INSTRUCTIONS,
+        # The default since mcp 1.23. Set here too because the start scripts never
+        # upgrade an existing environment.
+        transport_security=TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=["127.0.0.1:*", "localhost:*", "[::1]:*"],
+            allowed_origins=["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"],
+        ),
     )
     for func in _ALL_TOOLS:
         server.tool()(func)
