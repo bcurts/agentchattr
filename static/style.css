@@ -3214,6 +3214,13 @@ footer {
     transition: all 0.2s;
 }
 
+/* Agents who have talked in this channel lately, or been tagged there */
+.mention-toggle.in-channel {
+    background: color-mix(in srgb, var(--text) 14%, transparent);
+    border-color: var(--border-strong);
+    color: var(--text);
+}
+
 .mention-toggle:hover {
     border-color: var(--agent-color, var(--accent));
     color: var(--agent-color, var(--accent));

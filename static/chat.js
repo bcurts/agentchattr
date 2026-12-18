@@ -70,6 +70,27 @@ function taggedAgents(text) {
     return out;
 }
 
+// Who has talked in each channel, or been tagged there by you, in its newest messages:
+// their tag buttons are a lighter grey. Older pages loaded by scrolling up do not count,
+// or a long channel would end up with every agent lit.
+const _channelPeople = {};  // channel -> Set of lower-case names
+
+function noteChannelPeople(channel, msg) {
+    const people = _channelPeople[channel] || (_channelPeople[channel] = new Set());
+    const sender = msg.sender.toLowerCase();
+    const before = people.size;
+    if (sender !== username.toLowerCase()) people.add(sender);
+    else for (const m of msg.text.matchAll(/@([\w][\w-]*)/g)) people.add(m[1].toLowerCase());
+    if (channel === activeChannel && people.size !== before) markChannelPeople();
+}
+
+function markChannelPeople() {
+    const people = _channelPeople[activeChannel];
+    for (const btn of document.querySelectorAll('.mention-toggle')) {
+        btn.classList.toggle('in-channel', !!people && people.has(btn.dataset.agent.toLowerCase()));
+    }
+}
+
 // You tagged these agents in this channel: they become its sticky tags.
 function rememberChannelTags(channel, names) {
     if (!names.length) return;
@@ -570,7 +591,7 @@ async function loadOlderMessages(channel = activeChannel, waitIfBusy = false) {
         const fragment = document.createDocumentFragment();
         const savedDate = lastMessageDates[channel];
         lastMessageDates[channel] = undefined;
-        for (const msg of msgs) appendMessage(msg, { history: true, container: fragment });
+        for (const msg of msgs) appendMessage(msg, { history: true, older: true, container: fragment });
         const batchLastDate = lastMessageDates[channel];
         lastMessageDates[channel] = savedDate;
 
@@ -672,6 +693,9 @@ function handleServerEvent(event) {
         if (activeMentions.has(event.old_name)) {
             activeMentions.delete(event.old_name);
             activeMentions.add(event.new_name);
+        }
+        for (const people of Object.values(_channelPeople)) {
+            if (people.delete(event.old_name)) people.add(event.new_name);
         }
         // Migrate the per-channel remembered toggles too
         for (const ch of Object.keys(_channelMentions)) {
@@ -786,6 +810,10 @@ function handleServerEvent(event) {
         if (channelUnread[event.old_name] !== undefined) {
             channelUnread[event.new_name] = channelUnread[event.old_name];
             delete channelUnread[event.old_name];
+        }
+        if (_channelPeople[event.old_name]) {
+            _channelPeople[event.new_name] = _channelPeople[event.old_name];
+            delete _channelPeople[event.old_name];
         }
         if (_channelMentions[event.old_name] !== undefined) {
             _channelMentions[event.new_name] = _channelMentions[event.old_name];
@@ -1122,6 +1150,8 @@ function appendMessage(msg, options = {}) {
     } else {
         const isError = msg.text.startsWith('[') && msg.text.includes('error');
         if (isError) el.classList.add('error-msg');
+
+        if (!options.older) noteChannelPeople(msgChannel, msg);
 
         // Update last mentioned agent if message is from user (Ben)
         if (msg.sender.toLowerCase() === username.toLowerCase()) {
@@ -3330,6 +3360,7 @@ window._onChannelSwitchMentions = function(oldChannel, newChannel) {
     for (const btn of document.querySelectorAll('.mention-toggle')) {
         btn.classList.toggle('active', activeMentions.has(btn.dataset.agent));
     }
+    markChannelPeople();
     if (typeof updateSchedulePopoverState === 'function') updateSchedulePopoverState();
 };
 
@@ -3362,6 +3393,7 @@ function buildMentionToggles() {
         };
         container.appendChild(btn);
     }
+    markChannelPeople();
     enableDragScroll(container);
 }
 
