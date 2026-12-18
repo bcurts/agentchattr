@@ -8,6 +8,7 @@ import sys
 import threading
 import time
 import logging
+import os
 from pathlib import Path
 
 # Ensure the project directory is on the import path
@@ -33,9 +34,15 @@ def _parse_args():
     return parser.parse_args()
 
 
+def _log_level() -> str:
+    """How much the server console shows. Quiet unless AGENTCHATTR_LOG_LEVEL says otherwise."""
+    name = os.environ.get("AGENTCHATTR_LOG_LEVEL", "").strip().lower()
+    return name if name in ("debug", "info", "warning", "error", "critical") else "warning"
+
+
 def main():
     logging.basicConfig(
-        level=logging.INFO,
+        level=_log_level().upper(),
         format="%(asctime)s [%(name)s] %(levelname)s: %(message)s",
         datefmt="%H:%M:%S",
     )
@@ -176,7 +183,7 @@ def main():
     # places at once, and stops sending to it.
     import uvicorn.config as _uvicorn_config
     ws_impl = "websockets-sansio" if "websockets-sansio" in getattr(_uvicorn_config, "WS_PROTOCOLS", {}) else "auto"
-    uvicorn.run(app, host=host, port=port, log_level="info", ws=ws_impl)
+    uvicorn.run(app, host=host, port=port, log_level=_log_level(), ws=ws_impl)
 
 
 if __name__ == "__main__":
