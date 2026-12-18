@@ -32,6 +32,7 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 from socketserver import ThreadingMixIn
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 
 log = logging.getLogger(__name__)
 
@@ -47,6 +48,13 @@ _SENDER_PARAMS = {
     "chat_set_hat": "sender",
     "chat_claim": "sender",
 }
+
+
+def _is_loopback(url: str) -> bool:
+    try:
+        return urlsplit(url).hostname in ("127.0.0.1", "localhost", "::1")
+    except ValueError:
+        return False
 
 
 class _ThreadingHTTPServer(ThreadingMixIn, HTTPServer):
@@ -128,6 +136,17 @@ class McpIdentityProxy:
         class Handler(BaseHTTPRequestHandler):
             def log_message(self, format, *args):
                 pass  # silence request logs
+
+            def parse_request(self) -> bool:
+                """Refuse anything a website sent: this proxy adds the agent's token."""
+                if not super().parse_request():
+                    return False
+                origin = self.headers.get("Origin")
+                if _is_loopback(f"//{self.headers.get('Host', '')}") and (
+                        not origin or _is_loopback(origin)):
+                    return True
+                self.send_error(403)
+                return False
 
             def _upstream_url(self, path: str | None = None) -> str:
                 """Build upstream URL, preserving the request path."""

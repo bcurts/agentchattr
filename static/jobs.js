@@ -54,7 +54,7 @@ window._messageRenderers['job_created'] = function (el, msg) {
         el.dataset.hiddenReason = 'no-job-data';
     }
     if (actId) {
-        el.innerHTML = `<span class="job-breadcrumb-link" onclick="openJobFromBreadcrumb(${actId})" title="Open job">
+        el.innerHTML = `<span class="job-breadcrumb-link" onclick="openJobFromBreadcrumb(${Number(actId)})" title="Open job">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" style="vertical-align:-2px;margin-right:4px;opacity:0.6"><rect x="2" y="1" width="5" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="9" y="8" width="5" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
             New job: <em>${window.escapeHtml(msg.text.replace('Job created: ', ''))}</em></span>`;
     } else {
@@ -691,7 +691,7 @@ function renderJobsList() {
 
             card.innerHTML = `
                 <div class="job-card-header">
-                    <span class="job-status-dot ${a.status}"></span>
+                    <span class="job-status-dot ${window.escapeHtml(a.status)}"></span>
                     <span class="job-title">${window.escapeHtml(a.title)}</span>
                     <span class="job-msg-count">${msgCount > 0 ? msgCount : ''}</span>
                     ${unreadHtml}
@@ -1104,7 +1104,7 @@ function appendJobMessage(msg) {
             <div class="job-msg-header">
                 <span class="suggestion-pill">Suggestion</span>
                 <span class="job-msg-sender" style="color: ${senderColor}">${window.escapeHtml(msg.sender)}</span>
-                <span class="job-msg-time">${msg.time || ''}</span>
+                <span class="job-msg-time">${window.escapeHtml(msg.time || '')}</span>
                 ${deleteActionHtml}
             </div>
             <div class="job-msg-text">${window.renderMarkdown(msg.text)}</div>
@@ -1125,7 +1125,7 @@ function appendJobMessage(msg) {
         div.innerHTML = `
             <div class="job-msg-header">
                 <span class="job-msg-sender" style="color: ${senderColor}">${window.escapeHtml(msg.sender)}</span>
-                <span class="job-msg-time">${msg.time || ''}</span>
+                <span class="job-msg-time">${window.escapeHtml(msg.time || '')}</span>
                 ${deleteActionHtml}
             </div>
             ${msg.text ? `<div class="job-msg-text">${window.renderMarkdown(msg.text)}</div>` : ''}

@@ -634,7 +634,8 @@ agentchattr is designed for **localhost use only** and includes several protecti
 
 - **Session token** — a random token is generated on each server start and injected into the web UI. All API and WebSocket requests must present this token.
 - **Loopback-only registration** — agent registration, deregistration, and heartbeat endpoints only accept connections from localhost, preventing remote agent impersonation.
-- **Origin checking** — the server rejects requests from origins that don't match `localhost` / `127.0.0.1`, preventing cross-origin and DNS rebinding attacks.
+- **Origin and host checking** — the server rejects requests sent by other websites, and requests addressed to a name it doesn't know (DNS rebinding). `localhost` and IP addresses always work. To open the page under another name, such as `my-mac.local`, set `allowed_hosts = ["my-mac.local"]` under `[server]` in `config.toml`.
+- **Message sanitising** — anything built from message text is cleaned before it is shown, so a message cannot run code in your browser.
 - **No `shell=True`** — subprocess calls avoid shell injection by passing argument lists directly.
 - **Network binding warning** — if the server is configured to bind to a non-localhost address, it refuses to start unless you explicitly pass `--allow-network`.
 

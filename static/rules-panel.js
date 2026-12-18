@@ -286,7 +286,7 @@ function renderRulesPanel() {
 
             card.innerHTML = `
                 <div class="rule-card-header">
-                    <span class="rule-status-dot ${displayStatus}"></span>
+                    <span class="rule-status-dot ${window.escapeHtml(displayStatus)}"></span>
                     <div class="rule-text">${window.escapeHtml(d.text || d.decision || '')}</div>
                 </div>
             `;

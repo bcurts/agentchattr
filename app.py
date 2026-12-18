@@ -1,6 +1,7 @@
 """agentchattr — FastAPI web UI + agent auto-trigger."""
 
 import asyncio
+import ipaddress
 import json
 import re as _re
 import sys
@@ -8,6 +9,7 @@ import threading
 import uuid
 import logging
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, Form
 from fastapi.requests import Request
@@ -196,8 +198,40 @@ def _resolve_authenticated_agent(request: Request) -> dict | None:
 
 
 # --- Security middleware ---
-# Paths that don't require the session token (public assets).
-_PUBLIC_PREFIXES = ("/", "/static/")
+
+def _host_allowed(host_header: str | None, allowed: set[str]) -> bool:
+    """True if this request was addressed to us, not to some website's domain.
+
+    In a DNS-rebinding attack a website points its own domain at 127.0.0.1 and then
+    reads our pages as if they were its own. The browser still sends that domain as
+    Host, so only localhost, plain IP addresses and configured names are accepted.
+    """
+    try:
+        name = urlsplit(f"//{host_header or ''}").hostname
+    except ValueError:
+        return False
+    if not name:
+        return False
+    if name in allowed:
+        return True
+    try:
+        ipaddress.ip_address(name)
+        return True
+    except ValueError:
+        return False
+
+
+def _origin_allowed(request: Request, allowed_origins: set[str]) -> bool:
+    """True unless another website sent this request. Wrappers send no Origin."""
+    origin = request.headers.get("origin")
+    if not origin or origin in allowed_origins:
+        return True
+    try:
+        netloc = urlsplit(origin).netloc.lower()
+    except ValueError:
+        return False
+    # Our own page under another name, e.g. a LAN address. Host is checked first.
+    return bool(netloc) and netloc == request.headers.get("host", "").lower()
 
 
 def _install_security_middleware(token: str, cfg: dict):
@@ -209,17 +243,37 @@ def _install_security_middleware(token: str, cfg: dict):
         f"http://127.0.0.1:{port}",
         f"http://localhost:{port}",
     }
+    server_cfg = cfg.get("server", {})
+    allowed_hosts = {"localhost", str(server_cfg.get("host", "")).lower()}
+    allowed_hosts.update(str(h).lower() for h in server_cfg.get("allowed_hosts", []))
 
     class SecurityMiddleware(BaseHTTPMiddleware):
         async def dispatch(self, request: Request, call_next):
             path = request.url.path
+
+            # These two checks cover every path, including the public ones below:
+            # a website can send requests to localhost from the visitor's browser.
+            if not _host_allowed(request.headers.get("host"), allowed_hosts):
+                return JSONResponse(
+                    {"error": "forbidden: unknown host. To open agentchattr under this name, "
+                              "add it to allowed_hosts under [server] in config.toml"},
+                    status_code=403,
+                )
+            if not _origin_allowed(request, allowed_origins):
+                return JSONResponse(
+                    {"error": "forbidden: origin not allowed"},
+                    status_code=403,
+                )
 
             # Static assets, index page, and uploaded images are public.
             # The index page injects the token client-side via same-origin script.
             # Images keep their public preview URLs. Other attachments require
             # the browser session token, like the rest of the API.
             public_image = path.startswith("/uploads/") and Path(path).suffix.lower() in IMAGE_UPLOAD_EXTS
-            if path == "/" or path.startswith(("/static/", "/api/roles")) or public_image:
+            # Wrappers read roles without a token. Setting one needs the token,
+            # because role text is typed into the agent's terminal.
+            public_roles = path == "/api/roles" and request.method == "GET"
+            if path == "/" or path.startswith("/static/") or public_roles or public_image:
                 return await call_next(request)
 
             # Agent registration/heartbeat: loopback only (no remote agent minting).
@@ -231,14 +285,6 @@ def _install_security_middleware(token: str, cfg: dict):
                         status_code=403,
                     )
                 return await call_next(request)
-
-            # --- Origin check (blocks cross-origin / DNS-rebinding attacks) ---
-            origin = request.headers.get("origin")
-            if origin and origin not in allowed_origins:
-                return JSONResponse(
-                    {"error": "forbidden: origin not allowed"},
-                    status_code=403,
-                )
 
             # --- Token check ---
             # Allow registered agents to authenticate via Bearer token
@@ -2389,6 +2435,9 @@ async def open_path(body: dict):
         elif sys.platform == "darwin":
             if p.is_file():
                 subprocess.Popen(["open", "-R", str(p)])
+            elif (p / "Contents").is_dir():
+                # An .app or similar bundle: "open" would run it, so show it instead.
+                subprocess.Popen(["open", "-R", str(p)])
             elif p.is_dir():
                 subprocess.Popen(["open", str(p)])
             else:
@@ -2712,7 +2761,11 @@ async def serve_upload(filename: str):
         return JSONResponse({"error": "invalid path"}, status_code=400)
     if filepath.is_file():
         if filepath.suffix.lower() in IMAGE_UPLOAD_EXTS:
-            return FileResponse(filepath)
+            # An SVG opened on its own is a page that can run scripts. Sandbox it.
+            return FileResponse(filepath, headers={
+                "X-Content-Type-Options": "nosniff",
+                "Content-Security-Policy": "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox",
+            })
         # Documents are downloads, never executable same-origin pages.
         return FileResponse(filepath, media_type="application/octet-stream",
                             filename=filepath.name,

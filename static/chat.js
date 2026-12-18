@@ -295,7 +295,7 @@ async function checkForUpdate() {
 
         const label = data.state === 'upstream_update' ? 'Upstream update available' : 'Update available';
         pill.href = data.url || 'https://github.com/bcurts/agentchattr/releases';
-        pill.innerHTML = `<span>${label}</span><button class="update-dismiss" onclick="dismissUpdate(event, '${data.latest}')" title="Dismiss">&times;</button>`;
+        pill.innerHTML = `<span>${label}</span><button class="update-dismiss" onclick="dismissUpdate(event, ${jsArg(data.latest)})" title="Dismiss">&times;</button>`;
         pill.classList.remove('hidden');
     } catch {
         // Silent fail -- version check should never block the UI
@@ -318,6 +318,8 @@ function init() {
         breaks: true,      // single newline → <br>
         gfm: true,         // GitHub-flavored markdown
     });
+    // Show HTML typed in a message as text instead of rendering it
+    marked.use({ renderer: { html: token => escapeHtml(token.text) } });
 
     detectPlatform();
     fetchRoles();
@@ -376,7 +378,30 @@ function renderMarkdown(text) {
     html = colorMentions(html);
     html = linkifyUrls(html);
     html = linkifyPaths(html);
-    return html;
+    return sanitizeHtml(html);
+}
+
+// Last step for anything built from message text: keeps formatting and links, drops
+// event handlers, scripts and javascript: links however they got in.
+function sanitizeHtml(html) {
+    return DOMPurify.sanitize(html, {
+        ALLOWED_TAGS: ['a', 'b', 'blockquote', 'br', 'code', 'del', 'em', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+            'hr', 'i', 'img', 'input', 'li', 'ol', 'p', 'pre', 'span', 'strong', 'table', 'tbody', 'td', 'th',
+            'thead', 'tr', 'ul'],
+        ALLOWED_ATTR: ['align', 'alt', 'checked', 'class', 'data-path', 'disabled', 'href', 'rel', 'src',
+            'start', 'style', 'target', 'title', 'type'],
+        ALLOW_DATA_ATTR: false,
+        ALLOW_UNKNOWN_PROTOCOLS: true,  // editor links such as vscode:// keep working
+    });
+}
+
+// Hats are drawings made by agents. Links are left out; simple animation is kept.
+function sanitizeHat(svg) {
+    return DOMPurify.sanitize(String(svg || ''), {
+        USE_PROFILES: { svg: true, svgFilters: true },
+        ADD_TAGS: ['animate'],
+        FORBID_TAGS: ['a'],
+    });
 }
 
 function linkifyUrls(html) {
@@ -402,18 +427,23 @@ async function detectPlatform() {
 function linkifyPaths(html) {
     // Windows paths: E:\foo\bar or E:/foo/bar
     html = html.replace(/(?<!["=\/])([A-Z]):[\\\/][\w\-.\\ \/]+/g, (match) => {
-        const escaped = match.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-        return `<a class="file-link" href="#" onclick="openPath('${escaped}'); return false;" title="Open in file manager">${match}</a>`;
+        return `<a class="file-link" href="#" data-path="${match}" title="Open in file manager">${match}</a>`;
     });
     // Unix paths: /Users/..., /home/..., /tmp/..., /opt/..., /var/..., /etc/...
     if (serverPlatform !== 'win32') {
         html = html.replace(/(?<!["=\w])(\/(?:Users|home|tmp|opt|var|etc|usr)\/[\w\-.\/ ]+)/g, (match) => {
-            const escaped = match.replace(/'/g, "\\'");
-            return `<a class="file-link" href="#" onclick="openPath('${escaped}'); return false;" title="Open in file manager">${match}</a>`;
+            return `<a class="file-link" href="#" data-path="${match}" title="Open in file manager">${match}</a>`;
         });
     }
     return html;
 }
+
+document.addEventListener('click', (e) => {
+    const link = e.target.closest?.('a.file-link[data-path]');
+    if (!link) return;
+    e.preventDefault();
+    openPath(link.dataset.path);
+});
 
 async function openPath(path) {
     try {
@@ -784,7 +814,7 @@ function handleServerEvent(event) {
     } else if (event.type === 'rule' || event.type === 'decision') {
         handleRuleEvent(event.action, event.data);
     } else if (event.type === 'hats') {
-        agentHats = event.data || {};
+        agentHats = Object.fromEntries(Object.entries(event.data || {}).map(([name, svg]) => [name, sanitizeHat(svg)]));
         updateAllHats();
     } else if (event.type === 'schedules') {
         schedulesList = event.data || [];
@@ -1196,7 +1226,7 @@ function appendMessage(msg, options = {}) {
                 const parentText = parentEl.dataset.rawText || parentEl.querySelector('.msg-text')?.textContent || '';
                 const truncated = parentText.length > 80 ? parentText.slice(0, 80) + '...' : parentText;
                 const parentColor = parentEl.querySelector('.msg-sender')?.style.color || 'var(--text-dim)';
-                replyHtml = `<div class="reply-quote" onclick="scrollToMessage(${msg.reply_to})"><span class="reply-sender" style="color: ${parentColor}">${escapeHtml(parentSender)}</span> ${escapeHtml(truncated)}</div>`;
+                replyHtml = `<div class="reply-quote" onclick="scrollToMessage(${Number(msg.reply_to)})"><span class="reply-sender" style="color: ${parentColor}">${escapeHtml(parentSender)}</span> ${escapeHtml(truncated)}</div>`;
             } else if (msg.reply_quote) {
                 // The parent is older than what the page has loaded; the server sent its opening.
                 const q = msg.reply_quote;
@@ -1214,7 +1244,7 @@ function appendMessage(msg, options = {}) {
         el.dataset.rawText = msg.text;
         const senderRole = _agentRoles[msg.sender] || '';
         const roleClass = senderRole ? 'bubble-role has-role' : 'bubble-role';
-        const rolePillHtml = !isSelf ? `<button class="${roleClass}" onclick="showBubbleRolePicker(this, '${escapeHtml(msg.sender)}')" title="${senderRole ? escapeHtml(senderRole) : 'Set role'}">${senderRole || 'choose a role'}</button>` : '';
+        const rolePillHtml = !isSelf ? `<button class="${roleClass}" onclick="showBubbleRolePicker(this, ${jsArg(msg.sender)})" title="${senderRole ? escapeHtml(senderRole) : 'Set role'}">${senderRole ? escapeHtml(senderRole) : 'choose a role'}</button>` : '';
         // Inline decision choices (if present)
         let choicesHtml = '';
         const meta = msg.metadata || {};
@@ -1224,11 +1254,11 @@ function appendMessage(msg, options = {}) {
                 choicesHtml = `<div class="decision-choices"><div class="decision-resolved">You chose: <strong>${escapeHtml(meta.chosen || '')}</strong></div></div>`;
             } else {
                 choicesHtml = '<div class="decision-choices">' + choicesList.map(c =>
-                    `<button class="decision-choice" onclick="resolveDecision(${msg.id}, '${escapeHtml(c).replace(/'/g, "\\'")}')">${escapeHtml(c)}</button>`
+                    `<button class="decision-choice" onclick="resolveDecision(${msg.id}, ${jsArg(c)})">${escapeHtml(c)}</button>`
                 ).join('') + '</div>';
             }
         }
-        el.innerHTML = `<div class="todo-strip"></div>${isSelf ? '' : avatarHtml}<div class="chat-bubble" style="--bubble-color: ${senderColor}">${replyHtml}<div class="bubble-header"><span class="msg-sender" style="color: ${senderColor}">${escapeHtml(msg.sender)}</span>${rolePillHtml}<span class="msg-time">${msg.time || ''}</span><span class="msg-num">#${msg.id}</span></div><div class="msg-text">${textHtml}</div>${choicesHtml}${attachmentsHtml}<button class="convert-job-pill" onclick="startJobFromMessage(${msg.id}); event.stopPropagation();" title="Convert to job">convert to job</button><button class="bubble-copy" onclick="copyMessage(${msg.id}, event)" title="Copy message"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div><div class="msg-actions"><button class="reply-btn" onclick="startReply(${msg.id}, event)">reply</button><button class="todo-hint" onclick="todoCycle(${msg.id}); event.stopPropagation();">${statusLabel}</button><button class="delete-btn" onclick="deleteClick(${msg.id}, event)" title="Delete">del</button></div>`;
+        el.innerHTML = `<div class="todo-strip"></div>${isSelf ? '' : avatarHtml}<div class="chat-bubble" style="--bubble-color: ${senderColor}">${replyHtml}<div class="bubble-header"><span class="msg-sender" style="color: ${senderColor}">${escapeHtml(msg.sender)}</span>${rolePillHtml}<span class="msg-time">${escapeHtml(msg.time || '')}</span><span class="msg-num">#${msg.id}</span></div><div class="msg-text">${textHtml}</div>${choicesHtml}${attachmentsHtml}<button class="convert-job-pill" onclick="startJobFromMessage(${msg.id}); event.stopPropagation();" title="Convert to job">convert to job</button><button class="bubble-copy" onclick="copyMessage(${msg.id}, event)" title="Copy message"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div><div class="msg-actions"><button class="reply-btn" onclick="startReply(${msg.id}, event)">reply</button><button class="todo-hint" onclick="todoCycle(${msg.id}); event.stopPropagation();">${statusLabel}</button><button class="delete-btn" onclick="deleteClick(${msg.id}, event)" title="Delete">del</button></div>`;
         if (todoStatus) el.classList.add('msg-todo', `msg-todo-${todoStatus}`);
         if (msg.metadata?.session_output) el.classList.add('session-output');
 
@@ -1764,7 +1794,7 @@ function showPillPopover(pillEl, opts) {
                     ).join('')}
                 </div>
                 <div class="pill-popover-color-custom">
-                    <input type="color" class="pill-popover-color-input ${!matchesSwatch ? 'active' : ''}" value="${colorInputVal}" title="Pick custom color" />
+                    <input type="color" class="pill-popover-color-input ${!matchesSwatch ? 'active' : ''}" value="${escapeHtml(colorInputVal)}" title="Pick custom color" />
                     <button class="pill-popover-color-reset" title="Reset to default">Reset</button>
                 </div>
             </div>`;
@@ -3333,7 +3363,7 @@ function renderTodosPanel() {
         const checkClass = status === 'done' ? 'todo-check done' : 'todo-check';
         const msgChannel = el.dataset.channel || 'general';
 
-        item.innerHTML = `<button class="${checkClass}" onclick="todoToggle(${id})">${check}</button><span class="msg-time" style="color:var(--accent);font-weight:600;margin-right:4px">#${msgChannel}</span> <span class="msg-time">${escapeHtml(time)}</span> <span class="msg-sender" style="color: ${senderColor}">${escapeHtml(sender)}</span> <span class="msg-text">${escapeHtml(text)}</span><button class="dismiss-btn danger" onclick="todoRemove(${id})" title="Remove from todos">&times;</button>`;
+        item.innerHTML = `<button class="${checkClass}" onclick="todoToggle(${id})">${check}</button><span class="msg-time" style="color:var(--accent);font-weight:600;margin-right:4px">#${escapeHtml(msgChannel)}</span> <span class="msg-time">${escapeHtml(time)}</span> <span class="msg-sender" style="color: ${senderColor}">${escapeHtml(sender)}</span> <span class="msg-text">${escapeHtml(text)}</span><button class="dismiss-btn danger" onclick="todoRemove(${id})" title="Remove from todos">&times;</button>`;
         item.addEventListener('click', (e) => {
             if (e.target.closest('button')) return;
             // Cross-channel pin: switch channel if needed
@@ -3665,12 +3695,20 @@ function styleHashtags(html) {
 // --- Helpers ---
 
 
+// Safe both as page text and inside a quoted attribute.
 function escapeHtml(text) {
     const div = document.createElement('div');
     div.textContent = text;
-    return div.innerHTML;
+    return div.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 window.escapeHtml = escapeHtml;
+
+// A value as an argument in an inline handler: onclick="f(${jsArg(name)})". escapeHtml
+// alone is not enough there, because the browser undoes it before running the code.
+function jsArg(value) {
+    return escapeHtml(JSON.stringify(String(value ?? '')));
+}
+window.jsArg = jsArg;
 
 // --- Schedules strip ---
 

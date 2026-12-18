@@ -13,7 +13,7 @@ function attachmentSize(size) {
 function attachmentMarkup(att, pending = false) {
     // Only local upload paths are links; filenames and types are untrusted labels.
     if (!/^\/uploads\/[a-zA-Z0-9_.-]+$/.test(att.url || '')) return '';
-    const name = escapeHtml(att.name || 'Attachment').replace(/"/g, '&quot;');
+    const name = escapeHtml(att.name || 'Attachment');
     const url = escapeHtml(att.url);
     if (attachmentIsImage(att)) {
         return `<img src="${url}" alt="${name}" loading="lazy" decoding="async" onclick="openImageModal('${url}')" title="${name}">`;

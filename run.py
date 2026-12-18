@@ -108,7 +108,7 @@ def main():
         # Read index.html fresh each request so changes take effect without restart.
         # Inject the session token into the HTML so the browser client can use it.
         # This is safe: same-origin policy prevents cross-origin pages from reading
-        # the response body, so only the user's own browser tab gets the token.
+        # the response body, and the Host check stops a website posing as this origin.
         html = (static_dir / "index.html").read_text("utf-8")
         # Version each script and stylesheet by its modified time, so a changed file
         # is never served from the browser's cache.
@@ -117,7 +117,11 @@ def main():
             "</head>",
             f'<script>window.__SESSION_TOKEN__="{session_token}";</script>\n</head>',
         )
-        return HTMLResponse(injected, headers={"Cache-Control": "no-store"})
+        return HTMLResponse(injected, headers={
+            "Cache-Control": "no-store",
+            # Stop other sites framing the page and tricking clicks onto its buttons.
+            "X-Frame-Options": "SAMEORIGIN",
+        })
 
     app.mount("/static", StaticFiles(directory=str(static_dir)), name="static")
 
