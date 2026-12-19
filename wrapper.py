@@ -27,9 +27,14 @@ import threading
 import time
 from pathlib import Path
 
+from agents import move_notes, take_notes
+
 ROOT = Path(__file__).parent
 
 SERVER_NAME = "agentchattr"
+
+# Seconds before the first prompt is typed. Anything typed while the CLI is still starting is lost.
+CLI_START_TIME = 10
 
 
 # ---------------------------------------------------------------------------
@@ -511,81 +516,58 @@ def _report_rule_sync(server_port: int, agent_name: str, epoch: int, token: str 
         pass
 
 
-def _type_raw_prompts(lines: list[str], inject_fn) -> list[str]:
-    """Type the prompts that must reach the CLI exactly as they are; returns the other lines."""
-    rest = []
-    for line in lines:
-        try:
-            data = json.loads(line)
-        except json.JSONDecodeError:
-            data = None
-        if isinstance(data, dict) and data.get("raw") is True and data.get("prompt"):
-            inject_fn(data["prompt"])
-        else:
-            rest.append(line)
-    return rest
+def _prompts_for(notes: list[dict]) -> list[tuple[str, bool]]:
+    """(text, raw) to type for these notes. All the places to read go into one prompt."""
+    prompts, places = [], []
+    read_at = 0
+    for note in notes:
+        custom = note.get("prompt")
+        if isinstance(custom, str) and custom.strip():
+            prompt = (custom.strip(), note.get("raw") is True)
+            if prompt not in prompts:
+                prompts.append(prompt)
+            continue
+        job_id = note.get("job_id")
+        place = f"job_id={job_id}" if job_id else f"#{note.get('channel') or 'general'}"
+        if not places:
+            read_at = len(prompts)
+        if place not in places:
+            places.append(place)
+    if len(places) > 1:
+        read = (f"{', '.join(places[:-1])} and {places[-1]} - you're mentioned in each of them, "
+                "take appropriate action and respond in each")
+    elif places and places[0].startswith("job_id="):
+        read = f"{places[0]} - you're mentioned in a job thread, take appropriate action and respond"
+    elif places:
+        read = f"{places[0]} - you're mentioned, take appropriate action and respond"
+    else:
+        return prompts
+    prompts.insert(read_at, (f"use mcp to read {read}", False))
+    return prompts
 
 
 def _queue_watcher(get_identity_fn, inject_fn, *, is_multi_instance: bool = False, trigger_flag=None,
                    server_port: int = 8300, agent_name: str = "", get_token_fn=None,
-                   refresh_interval: int = 10):
+                   refresh_interval: int = 10, start_delay: float = 0):
     """Poll queue file and inject an MCP read task when triggered."""
     first_mention = True
     last_rules_epoch = 0  # 0 = unknown/cold start — will inject on first trigger
     trigger_count = 0
+    time.sleep(start_delay)
     while True:
         try:
             _, queue_file = get_identity_fn()
-            if queue_file.exists() and queue_file.stat().st_size > 0:
-                with open(queue_file, "r", encoding="utf-8") as f:
-                    lines = f.readlines()
-                queue_file.write_text("", "utf-8")
-                lines = _type_raw_prompts(lines, inject_fn)
+            prompts = _prompts_for(take_notes(queue_file))
+            if prompts:
+                # Signal activity BEFORE injecting — covers the thinking phase
+                if trigger_flag is not None:
+                    trigger_flag[0] = True
+                time.sleep(0.5)
 
-                has_trigger = False
-                channel = "general"
-                for line in lines:
-                    line = line.strip()
-                    if not line:
+                for prompt, raw in prompts:
+                    if raw:
+                        inject_fn(prompt)
                         continue
-                    try:
-                        data = json.loads(line)
-                    except json.JSONDecodeError:
-                        continue
-                    has_trigger = True
-                    if isinstance(data, dict) and "channel" in data:
-                        channel = data["channel"]
-
-                if has_trigger:
-                    # Signal activity BEFORE injecting — covers the thinking phase
-                    if trigger_flag is not None:
-                        trigger_flag[0] = True
-                    time.sleep(0.5)
-
-                    # Check if this is a job/activity-scoped trigger
-                    job_id = None
-                    custom_prompt = ""
-                    for line in lines:
-                        line = line.strip()
-                        if not line:
-                            continue
-                        try:
-                            data = json.loads(line)
-                            if isinstance(data, dict) and "job_id" in data:
-                                job_id = data["job_id"]
-                            if isinstance(data, dict):
-                                raw_prompt = data.get("prompt", "")
-                                if isinstance(raw_prompt, str) and raw_prompt.strip():
-                                    custom_prompt = raw_prompt.strip()
-                        except json.JSONDecodeError:
-                            pass
-
-                    if custom_prompt:
-                        prompt = custom_prompt
-                    elif job_id:
-                        prompt = f"use mcp to read job_id={job_id} - you're mentioned in a job thread, take appropriate action and respond"
-                    else:
-                        prompt = f"use mcp to read #{channel} - you're mentioned, take appropriate action and respond"
 
                     # Use current identity (may have changed via rename)
                     current_name, _ = get_identity_fn()
@@ -754,7 +736,8 @@ def main():
             changed = False
             if new_name and new_name != old_name:
                 _identity["name"] = new_name
-                _identity["queue"] = data_dir / f"{new_name}_queue.jsonl"
+                old_queue, _identity["queue"] = _identity["queue"], data_dir / f"{new_name}_queue.jsonl"
+                move_notes(old_queue, _identity["queue"])
                 changed = True
             if new_token and new_token != old_token:
                 _identity["token"] = new_token
@@ -775,8 +758,6 @@ def main():
         return changed
 
     queue_file = _identity["queue"]
-    if queue_file.exists():
-        queue_file.write_text("", "utf-8")
 
     strip_vars = {"CLAUDECODE"} | set(agent_cfg.get("strip_env", []))
     env = {k: v for k, v in os.environ.items() if k not in strip_vars}
@@ -867,7 +848,8 @@ def main():
             args=(get_identity, inject_fn),
             kwargs={"is_multi_instance": _is_multi_instance, "trigger_flag": _trigger_flag,
                     "server_port": server_port, "agent_name": assigned_name,
-                    "get_token_fn": get_token, "refresh_interval": _refresh_interval},
+                    "get_token_fn": get_token, "refresh_interval": _refresh_interval,
+                    "start_delay": CLI_START_TIME},
             daemon=True,
         )
         _watcher_thread.start()

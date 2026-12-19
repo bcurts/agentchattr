@@ -40,6 +40,7 @@ def _auth_headers(token: str, *, include_json: bool = False) -> dict[str, str]:
 
 def main():
     from config_loader import apply_cli_overrides, load_config
+    from agents import move_notes, take_notes
     from wrapper import _register_instance
 
     # Apply AGENTCHATTR_* overrides (from CLI flags or env) BEFORE loading
@@ -125,7 +126,8 @@ def main():
 
     def set_identity(new_name=None, new_token=None):
         with _lock:
-            if new_name:
+            if new_name and new_name != _state["name"]:
+                move_notes(data_dir / f"{_state['name']}_queue.jsonl", data_dir / f"{new_name}_queue.jsonl")
                 _state["name"] = new_name
             if new_token:
                 _state["token"] = new_token
@@ -304,10 +306,6 @@ def main():
             set_working(False)
 
     # Queue watcher — polls queue file for @mentions
-    queue_file = data_dir / f"{name}_queue.jsonl"
-    if queue_file.exists():
-        queue_file.write_text("", "utf-8")
-
     print(f"\n  === {agent_cfg.get('label', agent)} API Wrapper ===")
     print(f"  Model endpoint: {base_url}/chat/completions")
     if model:
@@ -320,27 +318,10 @@ def main():
             try:
                 # Update queue file path in case of rename
                 current_name = get_name()
-                qf = data_dir / f"{current_name}_queue.jsonl"
-
-                if qf.exists() and qf.stat().st_size > 0:
-                    with open(qf, "r", encoding="utf-8") as f:
-                        lines = f.readlines()
-                    qf.write_text("", "utf-8")
-
-                    channels_triggered = set()
-                    for line in lines:
-                        line = line.strip()
-                        if not line:
-                            continue
-                        try:
-                            data = json.loads(line)
-                            ch = data.get("channel", "general") if isinstance(data, dict) else "general"
-                            channels_triggered.add(ch)
-                        except json.JSONDecodeError:
-                            channels_triggered.add("general")
-
-                    for ch in channels_triggered:
-                        handle_trigger(channel=ch)
+                notes = take_notes(data_dir / f"{current_name}_queue.jsonl")
+                # One answer per channel, in the order they were tagged
+                for ch in dict.fromkeys(note.get("channel") or "general" for note in notes):
+                    handle_trigger(channel=ch)
             except Exception:
                 pass
 

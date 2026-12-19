@@ -65,9 +65,9 @@ class WrapperTests(unittest.TestCase):
             watcher.start()
             self.assertTrue(done.wait(10))
             watcher.join(5)
-        self.assertEqual(typed[0], "/compact")
-        self.assertIn("read #dev", typed[1])
-        self.assertIn("Be kind", typed[1])
+        self.assertIn("read #dev", typed[0])
+        self.assertIn("Be kind", typed[0])
+        self.assertEqual(typed[1], "/compact")
 
 
 if __name__ == "__main__":
