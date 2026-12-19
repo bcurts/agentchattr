@@ -163,15 +163,12 @@ class SessionEngine:
             return
 
         choice_id = session.get("choice_message_id")
-        if choice_id is not None and not sender_is_agent and msg.get("reply_to") is not None:
-            choice = self._messages.get_by_id(msg["reply_to"])
-            if (choice and choice.get("type") == "decision"
-                    and (choice.get("metadata") or {}).get("resolved")):
-                if msg["reply_to"] == choice_id:
-                    self._store.set_choice(session["id"], None)
-                # Normal @mention routing wakes the participant with the answer.
-                # An older card must not release the current question.
-                return
+        if (msg.get("metadata") or {}).get("answers_card"):
+            # Answering a card is never an interruption or a turn, whoever asked.
+            # Normal @mention routing wakes the asker. Only the current question is released.
+            if choice_id is not None and msg.get("reply_to") == choice_id:
+                self._store.set_choice(session["id"], None)
+            return
 
         # Human spoke but it's not their turn — pause if an agent is expected
         if not sender_is_agent and sender != expected_agent and self._is_agent(expected_agent):

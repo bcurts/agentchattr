@@ -1884,7 +1884,8 @@ async def resolve_decision(msg_id: int, request: Request):
     username = room_settings.get("username", "user")
     reply_text = f"@{sender} {chosen}" if sender else chosen
     try:
-        store.add(username, reply_text, reply_to=msg_id, channel=channel)
+        store.add(username, reply_text, reply_to=msg_id, channel=channel,
+                  metadata={"answers_card": True})
     except Exception:
         import traceback; traceback.print_exc()
     # Broadcast updated decision card so the UI swaps buttons to resolved state

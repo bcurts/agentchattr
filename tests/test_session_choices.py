@@ -124,6 +124,25 @@ class SessionChoiceTests(unittest.TestCase):
         assert sessions.get(1).get('choice_message_id') is None
         assert timers == []
 
+    def test_answering_a_card_from_someone_out_of_turn_does_not_pause(self):
+        sessions, messages, engine, trigger, timers = self.fixture
+        question = ask(messages, sender='codex')
+        assert answer(question)['ok']
+        assert sessions.get(1)['state'] == 'waiting'
+        messages.add('Ben', 'Hold on.', reply_to=question['id'])
+        assert sessions.get(1)['state'] == 'paused'  # typing is still an interruption
+
+    def test_answering_a_card_is_not_the_persons_own_turn(self):
+        sessions, messages, engine, trigger, timers = self.fixture
+        engine.end_session(1)
+        engine.start_session('test', 'general', {'asker': 'Ben', 'finisher': 'codex'}, 'Ben')
+        question = ask(messages, sender='codex')
+        answer(question)
+        assert timers == []
+        messages.add('Ben', 'My turn, about that card.', reply_to=question['id'])
+        timers[0]()
+        assert sessions.get(2)['current_turn'] == 1
+
     def test_pending_choice_survives_restart(self):
         sessions, messages, engine, trigger, timers = self.fixture
         question = ask(messages)
