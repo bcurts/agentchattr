@@ -1927,6 +1927,8 @@ body.channels-in-sidebar #channel-bar {
     opacity: 1;
 }
 
+.rules-group-items.drop-target { background: rgba(109, 138, 235, 0.06); }
+
 .rules-group-items,
 .jobs-group-items {
     display: grid;

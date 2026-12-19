@@ -231,39 +231,38 @@ function renderRulesPanel() {
             };
         }
 
-        // Drop target: drag a rule card onto this header to change its status
-        header.addEventListener('dragover', (e) => {
-            if (!_draggedRuleId) return;
-            e.preventDefault();
-            header.classList.add('drop-target');
-        });
-        header.addEventListener('dragleave', () => {
-            header.classList.remove('drop-target');
-        });
-        header.addEventListener('drop', (e) => {
-            e.preventDefault();
-            header.classList.remove('drop-target');
-            if (!_draggedRuleId) return;
-            const id = _draggedRuleId;
-            const d = rules.find(r => r.id === id);
-            if (!d) return;
-            const currentStatus = normalize(d.status);
-            if (currentStatus === group.key) return;
-            if (group.key === 'active') {
-                window.ws.send(JSON.stringify({ type: 'rule_activate', id }));
-            } else if (group.key === 'draft') {
-                window.ws.send(JSON.stringify({ type: 'rule_make_draft', id }));
-            } else {
-                window.ws.send(JSON.stringify({ type: 'rule_deactivate', id }));
-            }
-        });
-
         list.appendChild(header);
 
         const itemsContainer = document.createElement('div');
         itemsContainer.className = 'rules-group-items' + (isCollapsed ? ' collapsed' : '');
         const itemsInner = document.createElement('div');
         itemsInner.className = 'rules-group-items-inner';
+
+        // Drop a rule anywhere in a group, on its heading or its list, to move it there
+        const zone = [header, itemsContainer];
+        const mark = (on) => zone.forEach(el => el.classList.toggle('drop-target', on));
+        const movable = (e) => {
+            const d = window.rules.find(r => r.id === _draggedRuleId);
+            return d && normalize(d.status) !== group.key && !e.target.closest('.archive-trash-zone') ? d : null;
+        };
+        for (const el of zone) {
+            el.addEventListener('dragover', (e) => {
+                const ok = movable(e);
+                if (ok) e.preventDefault();
+                mark(Boolean(ok));
+            });
+            el.addEventListener('dragleave', (e) => {
+                if (!el.contains(e.relatedTarget)) mark(false);
+            });
+            el.addEventListener('drop', (e) => {
+                mark(false);
+                const d = movable(e);
+                if (!d) return;
+                e.preventDefault();
+                const type = { active: 'rule_activate', draft: 'rule_make_draft', archived: 'rule_deactivate' }[group.key];
+                window.ws.send(JSON.stringify({ type, id: d.id }));
+            });
+        }
 
         for (const d of group.items) {
             const card = document.createElement('div');
