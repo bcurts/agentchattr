@@ -118,6 +118,11 @@ class TmuxSessionNameTests(unittest.TestCase):
             _build_tmux_session_name("codex", "  project-a  "),
             "agentchattr-project-a-codex")
 
+    def test_characters_tmux_would_change_are_replaced(self):
+        self.assertEqual(
+            _build_tmux_session_name("codex", "my.app: v2"),
+            "agentchattr-my-app-v2-codex")
+
     def test_multi_instance_names_are_kept_distinct(self):
         """Slot suffixes and slugs compose: repo A's codex-2 is not repo B's."""
         self.assertNotEqual(

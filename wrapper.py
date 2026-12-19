@@ -20,6 +20,7 @@ How it works:
 
 import json
 import os
+import re
 import shutil
 import sys
 import threading
@@ -224,7 +225,8 @@ def _build_tmux_session_name(assigned_name: str, repo_slug: str) -> str:
     own, two repos evict each other. An opt-in slug keeps them distinct; unset,
     empty or whitespace-only leaves the name exactly as it was.
     """
-    slug = (repo_slug or "").strip()
+    # tmux changes "." and ":" in session names, so we would never find ours again.
+    slug = re.sub(r"[^\w-]+", "-", (repo_slug or "").strip())
     if slug:
         return f"agentchattr-{slug}-{assigned_name}"
     return f"agentchattr-{assigned_name}"
