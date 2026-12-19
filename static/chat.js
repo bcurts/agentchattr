@@ -132,23 +132,6 @@ Object.defineProperty(window, '_lastMentionedAgent', {
     set(v) { _lastMentionedAgent = v; },
 });
 
-// --- Drag-scroll for overflow containers ---
-function enableDragScroll(el) {
-    let isDown = false, startX, scrollLeft;
-    el.addEventListener('mousedown', e => {
-        if (e.button !== 0) return;  // left-click only
-        isDown = true; startX = e.pageX - el.offsetLeft; scrollLeft = el.scrollLeft;
-        el.style.cursor = 'grabbing';
-    });
-    el.addEventListener('mouseleave', () => { isDown = false; el.style.cursor = ''; });
-    el.addEventListener('mouseup', () => { isDown = false; el.style.cursor = ''; });
-    el.addEventListener('mousemove', e => {
-        if (!isDown) return;
-        e.preventDefault();
-        el.scrollLeft = scrollLeft - (e.pageX - el.offsetLeft - startX);
-    });
-}
-
 // --- Notification sounds ---
 const SOUND_OPTIONS = [
     { value: 'soft-chime', label: 'Soft Chime' },
@@ -729,6 +712,7 @@ function handleServerEvent(event) {
         }
         appendMessage(event.data);
     } else if (event.type === 'agent_renamed') {
+        renameInAgentOrder(event.old_name, event.new_name);
         // Migrate active mentions before the agents config rebuild
         if (activeMentions.has(event.old_name)) {
             activeMentions.delete(event.old_name);
@@ -1407,12 +1391,28 @@ function applyAgentConfig(data) {
     for (const [name, cfg] of Object.entries(data)) {
         agentConfig[name.toLowerCase()] = cfg;
     }
-    buildStatusPills();
-    buildMentionToggles();
-    buildSoundSettings();
+    agentConfig = sortAgents(agentConfig);
+    afterAgentDrag(() => {
+        buildStatusPills();
+        buildMentionToggles();
+        buildSoundSettings();
+    });
     // Re-color any messages already rendered (e.g. from a reconnect)
     recolorMessages();
     updateJobReplyTargetUI();
+}
+
+// After a drag: put the pills and buttons already on the page in the new order
+function reorderAgents() {
+    agentConfig = sortAgents(agentConfig);
+    const names = Object.keys(agentConfig);
+    for (const id of ['agent-status', 'mention-toggles']) {
+        const bar = document.getElementById(id);
+        const scroll = bar.scrollLeft;
+        bar.append(...[...bar.children].sort((a, b) => names.indexOf(a.dataset.agent) - names.indexOf(b.dataset.agent)));
+        bar.scrollLeft = scroll;
+    }
+    buildSoundSettings();
 }
 
 function recolorMessages() {
@@ -1597,6 +1597,7 @@ function buildStatusPills() {
         pill.className = 'status-pill';
         if (cfg.state === 'pending') pill.classList.add('pending');
         pill.id = `status-${name}`;
+        pill.dataset.agent = name;
         pill.title = `@${name}`;  // Tooltip: canonical name for manual @-typing
         pill.style.setProperty('--agent-color', colorOverrides[name] || cfg.color || '#4ade80');
         pill.innerHTML = `<span class="status-dot"></span><span class="status-label">${escapeHtml(cfg.label || name)}</span>`;
@@ -1614,7 +1615,6 @@ function buildStatusPills() {
         });
         container.appendChild(pill);
     }
-    enableDragScroll(container);
 }
 
 // --- Role presets (shared by pill popover + bubble picker) ---
@@ -2683,6 +2683,8 @@ function selectMention(name) {
 
 function setupInput() {
     const input = document.getElementById('input');
+    setupAgentBar('agent-status');
+    setupAgentBar('mention-toggles');
 
     input.addEventListener('keydown', (e) => {
         if (mentionMenuVisible) {
@@ -3452,7 +3454,6 @@ function buildMentionToggles() {
         container.appendChild(btn);
     }
     markChannelPeople();
-    enableDragScroll(container);
 }
 
 // --- Voice typing ---
