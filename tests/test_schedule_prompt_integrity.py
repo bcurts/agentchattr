@@ -47,11 +47,9 @@ class PromptDeliveryTests(unittest.TestCase):
         for name in (
             "store", "rules", "summaries", "jobs", "schedules", "router", "agents",
             "registry", "session_store", "session_engine", "config", "_event_loop",
-            "_last_active_channel",
         ):
             self.stack.enter_context(patch.object(app, name, getattr(app, name)))
         self.stack.enter_context(patch.object(app, "_event_loop", None))
-        self.stack.enter_context(patch.object(app, "_agent_last_channel", {}))
         with patch.object(app, "_install_security_middleware"), \
              patch.object(app, "_load_settings"), patch.object(app, "_load_hats"), \
              patch.object(app.threading, "Thread") as threads:
