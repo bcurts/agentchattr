@@ -1,4 +1,9 @@
-"""JSONL message persistence for the chat room with observer callbacks."""
+"""JSONL message persistence for the chat room with observer callbacks.
+
+The log is only ever added to: a changed message is written again at the end, and
+the last line for a message wins. Removing or renaming replaces the whole file in
+one step, so a crash leaves either the old log or the new one, never half of one.
+"""
 
 import json
 import os
@@ -33,22 +38,39 @@ class MessageStore:
         if not self._path.exists():
             return
         max_id = -1
-        with open(self._path, "r", encoding="utf-8") as f:
+        where: dict[int, int] = {}  # message id -> its place in self._messages
+        replaced = unreadable = 0
+        line = ""
+        # A crash can cut the last line short, even inside a character
+        with open(self._path, "r", encoding="utf-8", errors="replace") as f:
             for i, line in enumerate(f):
-                line = line.strip()
-                if not line:
+                if not line.strip():
                     continue
                 try:
                     msg = json.loads(line)
-                    # Preserve persisted ID; fall back to line number for legacy data
-                    if "id" not in msg:
-                        msg["id"] = i
-                    if msg["id"] > max_id:
-                        max_id = msg["id"]
-                    self._messages.append(msg)
                 except json.JSONDecodeError:
+                    unreadable += 1
                     continue
+                # Preserve persisted ID; fall back to line number for legacy data
+                if "id" not in msg:
+                    msg["id"] = i
+                max_id = max(max_id, msg["id"])
+                at = where.get(msg["id"])
+                if at is not None and self._messages[at].get("uid") == msg.get("uid"):
+                    self._messages[at] = msg
+                    replaced += 1
+                else:
+                    where[msg["id"]] = len(self._messages)
+                    self._messages.append(msg)
         self._next_id = max_id + 1
+        if line and not line.endswith("\n"):
+            with open(self._path, "a", encoding="utf-8") as f:
+                f.write("\n")  # so the next message doesn't join a cut-off line
+        if replaced and not unreadable:
+            try:
+                self._rewrite()  # drop the older copies
+            except OSError:
+                pass  # only tidying; the log still reads correctly
 
     def on_message(self, callback):
         """Register a callback(msg) called whenever a message is added."""
@@ -82,10 +104,7 @@ class MessageStore:
             self._next_id += 1
             self._messages.append(msg)
             if not _bulk:
-                with open(self._path, "a", encoding="utf-8") as f:
-                    f.write(json.dumps(msg, ensure_ascii=False) + "\n")
-                    f.flush()
-                    os.fsync(f.fileno())
+                self._append(msg)
 
         # Fire callbacks outside the lock (skip during bulk import)
         if not _bulk:
@@ -108,16 +127,33 @@ class MessageStore:
             for m in self._messages:
                 if m["id"] == msg_id:
                     m["reply_to"] = reply_to
-                    self._rewrite()
+                    self._append(m)
                     return
 
+    def _append(self, msg: dict):
+        """Write one new or changed message at the end of the log. Caller holds the lock."""
+        with open(self._path, "a", encoding="utf-8") as f:
+            f.write(json.dumps(msg, ensure_ascii=False) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+
     def _rewrite(self):
-        """Rewrite the full JSONL file from memory (used after bulk edits)."""
-        with open(self._path, "w", encoding="utf-8") as f:
+        """Replace the whole log from memory, in one step. Caller holds the lock."""
+        target = os.path.realpath(self._path)
+        tmp = target + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
             for m in self._messages:
                 f.write(json.dumps(m, ensure_ascii=False) + "\n")
             f.flush()
             os.fsync(f.fileno())
+        for attempt in range(20):
+            try:
+                os.replace(tmp, target)
+                return
+            except PermissionError:  # Windows: another program is reading the log
+                if attempt == 19:
+                    raise
+                time.sleep(0.05)
 
     def get_by_id(self, msg_id: int) -> dict | None:
         with self._lock:
@@ -189,7 +225,7 @@ class MessageStore:
                         deleted.append(mid)
                         break
             if deleted:
-                self._rewrite_jsonl()
+                self._rewrite()
                 self._save_todos()
 
         # Clean up uploaded images outside the lock
@@ -220,17 +256,9 @@ class MessageStore:
             for m in self._messages:
                 if m["id"] == msg_id:
                     m.update(updates)
-                    self._rewrite_jsonl()
+                    self._append(m)
                     return dict(m)
             return None
-
-    def _rewrite_jsonl(self):
-        """Rewrite the JSONL file from current in-memory messages."""
-        with open(self._path, "w", encoding="utf-8") as f:
-            for m in self._messages:
-                f.write(json.dumps(m, ensure_ascii=False) + "\n")
-            f.flush()
-            os.fsync(f.fileno())
 
     def clear(self, channel: str | None = None):
         """Wipe messages and rewrite the log file.
@@ -239,7 +267,7 @@ class MessageStore:
             if channel:
                 removed_ids = {m["id"] for m in self._messages if m.get("channel", "general") == channel}
                 self._messages = [m for m in self._messages if m.get("channel", "general") != channel]
-                self._rewrite_jsonl()
+                self._rewrite()
                 # Clean up todos for cleared messages
                 for tid in list(self._todos.keys()):
                     if tid in removed_ids:
@@ -248,7 +276,7 @@ class MessageStore:
                     self._save_todos()
             else:
                 self._messages.clear()
-                self._path.write_text("")
+                self._rewrite()
                 self._todos.clear()
                 self._save_todos()
 
@@ -261,7 +289,7 @@ class MessageStore:
                     m["channel"] = new_name
                     modified = True
             if modified:
-                self._rewrite_jsonl()
+                self._rewrite()
 
     def rename_sender(self, old_name: str, new_name: str) -> int:
         """Rename sender on all messages from old_name to new_name. Returns count updated."""
@@ -272,7 +300,7 @@ class MessageStore:
                     m["sender"] = new_name
                     count += 1
             if count:
-                self._rewrite_jsonl()
+                self._rewrite()
         return count
 
     def delete_channel(self, name: str):
@@ -283,7 +311,7 @@ class MessageStore:
             removed_ids = {m["id"] for m in self._messages if m.get("channel") == name}
             self._messages = [m for m in self._messages if m.get("channel") != name]
             if len(self._messages) != original_len:
-                self._rewrite_jsonl()
+                self._rewrite()
                 # Clean up todos that referenced deleted messages
                 for tid in list(self._todos.keys()):
                     if tid in removed_ids:

@@ -6,9 +6,6 @@ import threading
 import uuid
 from pathlib import Path
 
-MAX_TEXT_CHARS = 160
-MAX_REASON_CHARS = 240
-
 
 class RuleStore:
     def __init__(self, path: str):
@@ -117,9 +114,9 @@ class RuleStore:
             r = {
                 "id": self._next_id,
                 "uid": str(uuid.uuid4()),
-                "text": text.strip()[:MAX_TEXT_CHARS],
+                "text": text.strip(),
                 "author": author.strip(),
-                "reason": reason.strip()[:MAX_REASON_CHARS],
+                "reason": reason.strip(),
                 "status": "pending",
                 "created_at": time.time(),
             }
@@ -184,9 +181,9 @@ class RuleStore:
                 if r["id"] == rule_id:
                     was_active = r.get("status") == "active"
                     if text is not None:
-                        r["text"] = text.strip()[:MAX_TEXT_CHARS]
+                        r["text"] = text.strip()
                     if reason is not None:
-                        r["reason"] = reason.strip()[:MAX_REASON_CHARS]
+                        r["reason"] = reason.strip()
                     if was_active:
                         self._bump_epoch()
                     self._save()

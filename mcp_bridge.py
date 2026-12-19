@@ -73,7 +73,7 @@ _MCP_INSTRUCTIONS = (
     "stop and wait for your next prompt. Never use chat_read to wait.\n\n"
     "Rules are the shared working style. At session start call chat_rules(action='list') and treat the active "
     "rules as authoritative. When you see a repeated correction, a cross-agent convention or a lasting "
-    "preference, propose it with chat_rules(action='propose'): short, imperative, at most 160 characters, "
+    "preference, propose it with chat_rules(action='propose'): short and imperative, "
     "nothing trivial or session-specific.\n\n"
     "Channels: every message belongs to one (default 'general'). Pass channel to chat_send and chat_read; "
     "leave it empty to read all channels.\n\n"
@@ -176,12 +176,10 @@ def chat_send(
         `chat_read(channel="bugfixing")` lands in #bugfixing, not #general).
       - If this sender has never read anything, the message falls back to
         the 'general' channel.
-    IMPORTANT: Always include the choices parameter. When asking a yes/no or
-    multiple-choice question, provide the options so the user can respond with
-    a single click:
+    choices adds one-click buttons. Use it only when you need the user to decide something, with every
+    option a real answer:
       chat_send(sender="claude", message="Should I merge?", choices=["Yes", "No", "Show diff first"])
-    For normal messages without choices, pass choices=[]:
-      chat_send(sender="claude", message="Done.", choices=[])"""
+    Leave it out of updates, finished work and replies, so the messages that need an answer stand out."""
     sender, err = _resolve_tool_identity(sender, ctx, field_name="sender", required=True)
     if err:
         return err

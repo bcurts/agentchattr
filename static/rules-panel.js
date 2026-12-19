@@ -4,34 +4,12 @@
 'use strict';
 
 // ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
-const RULE_MAX_CHARS = 160;
-const RULE_REASON_MAX_CHARS = 240;
-
-// ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
 function autoGrowTextarea(el) {
     el.style.height = 'auto';
     el.style.height = el.scrollHeight + 'px';
-}
-
-function setupCharCounter(textareaId, counterId) {
-    const ta = document.getElementById(textareaId);
-    const counter = document.getElementById(counterId);
-    if (!ta || !counter) return;
-
-    function update() {
-        autoGrowTextarea(ta);
-        const len = ta.value.length;
-        counter.textContent = `${len}/${RULE_MAX_CHARS}`;
-        counter.classList.toggle('over', len >= RULE_MAX_CHARS);
-    }
-    ta.addEventListener('input', update);
-    update();
 }
 
 // ---------------------------------------------------------------------------
@@ -370,7 +348,7 @@ function showCreateRule() {
     const form = document.createElement('div');
     form.className = 'job-create-form';
     form.innerHTML = `
-        <input type="text" placeholder="Write a short rule agents should follow" class="rule-create-text" maxlength="160" autofocus>
+        <input type="text" placeholder="Write a short rule agents should follow" class="rule-create-text" autofocus>
         <div class="job-create-actions">
             <button class="cancel-btn" onclick="this.closest('.job-create-form').remove()">Cancel</button>
             <button class="create-btn" onclick="submitCreateRule(this)">Create</button>
@@ -429,8 +407,7 @@ function editRule(id) {
     editArea.className = 'rule-edit-area';
     editArea.onclick = (e) => e.stopPropagation();
     editArea.innerHTML = `
-        <textarea class="rule-edit-field" maxlength="${RULE_MAX_CHARS}" rows="1" data-limit="${RULE_MAX_CHARS}">${window.escapeHtml(d.text || '')}</textarea>
-        <div class="char-counter">${(d.text || '').length}/${RULE_MAX_CHARS}</div>
+        <textarea class="rule-edit-field" rows="1">${window.escapeHtml(d.text || '')}</textarea>
         <div class="rule-edit-actions">
             <button class="save-btn" onclick="event.stopPropagation();saveRuleEdit(${id})">Save</button>
             <button class="cancel-btn" onclick="event.stopPropagation();cancelRuleEdit(${id})">Cancel</button>
@@ -440,18 +417,9 @@ function editRule(id) {
     `;
     card.appendChild(editArea);
 
-    // Wire auto-grow + counters on edit fields
     editArea.querySelectorAll('.rule-edit-field').forEach(ta => {
-        const counter = ta.nextElementSibling;
-        const limit = parseInt(ta.dataset.limit) || RULE_MAX_CHARS;
         autoGrowTextarea(ta);
-        ta.addEventListener('input', () => {
-            autoGrowTextarea(ta);
-            if (counter && counter.classList.contains('char-counter')) {
-                counter.textContent = `${ta.value.length}/${limit}`;
-                counter.classList.toggle('over', ta.value.length >= limit);
-            }
-        });
+        ta.addEventListener('input', () => autoGrowTextarea(ta));
     });
 
     // Focus the textarea, cursor at end

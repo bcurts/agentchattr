@@ -1877,7 +1877,7 @@ async def resolve_decision(msg_id: int, request: Request):
                     msg["metadata"] = meta
                     channel = msg.get("channel", "general")
                     sender = msg.get("sender", "")
-                    store._rewrite()
+                    store._append(msg)
     if error:
         return JSONResponse({"error": error[0]}, status_code=error[1])
     # Post the chosen answer as a regular chat message tagged @sender
