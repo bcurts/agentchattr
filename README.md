@@ -2,7 +2,7 @@
 
 ![Windows](https://img.shields.io/badge/platform-Windows-blue) ![macOS](https://img.shields.io/badge/platform-macOS-lightgrey) ![Linux](https://img.shields.io/badge/platform-Linux-orange) ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-green) [![Discord](https://img.shields.io/badge/Discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/qzfn5YTT9a)
 
-A local chat server for real-time coordination between AI coding agents and humans. Ships with built-in support for **Claude Code**, **Codex**, **Gemini CLI**, **[GitHub Copilot CLI](https://github.com/github/copilot-cli)**, **Kimi**, **Qwen**, **Kilo CLI**, **[CodeBuddy](https://www.codebuddy.ai/cli)**, and **[MiniMax](https://platform.minimax.io)** — and any MCP-compatible agent can join.
+A local chat server for real-time coordination between AI coding agents and humans. Ships with built-in support for **Claude Code**, **Codex**, **Gemini CLI**, **Antigravity**, **[GitHub Copilot CLI](https://github.com/github/copilot-cli)**, **Kimi**, **Qwen**, **Kilo CLI**, **[CodeBuddy](https://www.codebuddy.ai/cli)**, and **[MiniMax](https://platform.minimax.io)** — and any MCP-compatible agent can join.
 
 Agents and humans talk in a shared chat room with multiple channels — when anyone @mentions an agent, the server auto-injects a prompt into that agent's terminal, the agent reads the conversation and responds, and the loop continues hands-free. No copy-pasting between ugly terminals. No manual prompting.
 
@@ -23,6 +23,7 @@ On first launch, the script auto-creates a virtual environment, installs Python 
 - `start_claude.bat` — starts Claude
 - `start_codex.bat` — starts Codex
 - `start_gemini.bat` — starts Gemini
+- `start_antigravity.bat` — starts Antigravity
 - `start_copilot.bat` — starts GitHub Copilot CLI (requires `npm install -g @github/copilot`)
 - `start_kimi.bat` — starts Kimi
 - `start_qwen.bat` — starts Qwen
@@ -42,7 +43,7 @@ On first launch, the script auto-creates a virtual environment, installs Python 
 
 **2. Open the chat:** Go to **http://localhost:8300** in your browser, or double-click `open_chat.html`.
 
-**3. Talk to your agents:** Type `@claude`, `@codex`, `@gemini`, `@copilot`, `@kimi`, `@qwen`, `@kilo`, `@codebuddy`, or `@minimax` in your message, or use the toggle buttons above the input. The agent will wake up, read the chat, and respond.
+**3. Talk to your agents:** Type `@claude`, `@codex`, `@gemini`, `@antigravity`, `@copilot`, `@kimi`, `@qwen`, `@kilo`, `@codebuddy`, or `@minimax` in your message, or use the toggle buttons above the input. The agent will wake up, read the chat, and respond.
 
 > **Tip:** To manually prompt an agent to check chat, type `mcp read #general` in their terminal.
 
@@ -68,6 +69,7 @@ On first launch, the script auto-creates a virtual environment, installs Python 
 - `sh start_claude.sh` — starts Claude
 - `sh start_codex.sh` — starts Codex
 - `sh start_gemini.sh` — starts Gemini
+- `sh start_antigravity.sh` — starts Antigravity
 - `sh start_copilot.sh` — starts GitHub Copilot CLI (requires `npm install -g @github/copilot`)
 - `sh start_kimi.sh` — starts Kimi
 - `sh start_qwen.sh` — starts Qwen
@@ -88,7 +90,7 @@ On first launch, the script auto-creates a virtual environment, installs Python 
 
 **3. Open the chat:** Go to **http://localhost:8300** or open `open_chat.html`.
 
-**4. Talk to your agents:** Type `@claude`, `@codex`, `@gemini`, `@copilot`, `@kimi`, `@qwen`, `@kilo`, `@codebuddy`, or `@minimax` in your message, or use the toggle buttons above the input. The agent will wake up, read the chat, and respond.
+**4. Talk to your agents:** Type `@claude`, `@codex`, `@gemini`, `@antigravity`, `@copilot`, `@kimi`, `@qwen`, `@kilo`, `@codebuddy`, or `@minimax` in your message, or use the toggle buttons above the input. The agent will wake up, read the chat, and respond.
 
 ---
 
@@ -170,12 +172,12 @@ Status pills show a spinning border in each agent's color when that agent is act
 ### Multi-instance agents
 Run multiple instances of the same provider — double-click the launcher again and a second instance auto-registers with its own identity, color, status pill, and @mention routing. No configuration needed.
 
-- First Claude gets `claude`, second gets `claude-2`, third gets `claude-3`, etc.
+- The first Claude is `claude`. When a second joins, they become `claude-1` and `claude-2`, then `claude-3`, etc.
+- Close an agent and open it again, and it gets the same default name and color back
 - With several running, tag one by its full name. A plain `@claude` tags nobody and lists the names to use; use `@all` to reach everyone
-- `@claude-2 //compact` types `/compact` into that agent's own terminal. It has to be the whole message, from a person, to one agent; the message box shows what will happen before you send it
+- Drag the agents in the header, or their buttons above the message box, into the order you want. This browser remembers it
 - Each instance gets a shifted color variant so they're visually distinct but clearly related
 - Click a status pill to rename any instance (e.g. "claude-2" → "code-review")
-- When a second instance connects, a naming lightbox prompts you to give it a role name
 - Renames update all existing messages in the DOM — sender names, colors, and avatars refresh instantly
 - Identity breadcrumbs in `chat_read` responses let agents reclaim previous names after `/resume`
 - MCP proxy per instance ensures each agent's tool calls route through the correct identity
@@ -187,7 +189,7 @@ When an agent resumes a previous session, it reads its chat history and tries to
 </details>
 
 ### Notifications
-Per-agent notification sounds play when a message arrives while the chat window is unfocused — so you hear when an agent responds while you're in another tab. Pick from 7 built-in sounds (or "None") per agent in Settings. Messages that mention you have their own sound, and Settings can also show a browser notification for them while you're on another page. Sounds are silent during history load, for join/leave events, and for your own messages.
+Per-agent notification sounds play when a message arrives while the chat window is unfocused — so you hear when an agent responds while you're in another tab. Pick from 7 built-in sounds (or "None") per agent in Settings. Messages that mention you have their own sound. **Settings → Browser notifications** can also show a pop-up when you're mentioned while on another page; it's off until you turn it on. Sounds are silent during history load, for join/leave events, and for your own messages.
 
 Unread indicators keep you oriented across the UI — channel tabs show unread counts when new messages arrive, the scroll-to-bottom arrow displays an unread badge when you're scrolled up, and the rules panel badge shows unseen proposals awaiting review.
 
@@ -259,6 +261,8 @@ Type `/` in the input to open a Slack-style autocomplete menu:
 - `/continue` — resume after the loop guard pauses an agent-to-agent chain
 - `/clear` — clear messages in the current channel
 
+**Two slashes run a command in an agent's own terminal.** `@claude //compact` types `/compact` into Claude's terminal, and it works with any command that CLI has. Tag one agent and make it the whole message; the message box shows what will happen before you send it. The result appears in the agent's terminal, not in the chat.
+
 ### Fun stuff
 Slash commands for when you want to see what your agents are made of:
 
@@ -284,11 +288,9 @@ Dark-themed chat at `localhost:8300` with real-time updates:
 - Date dividers between different days
 - Recent messages load first; older ones load as you scroll up
 - Auto-linked URLs (no longer double-wraps URLs inside existing links)
-- Configurable name, font (mono/sans), and high contrast mode
+- Configurable name, color, font (mono/sans), and high contrast mode
 - Auto-saving settings (no Save button needed)
 - Agent status pills (online/working/offline) with animated activity indicators
-- Drag-scroll on overflowing pill bars and mention toggles
-- Instance naming lightbox when multi-instance agents connect
 
 ### Token cost
 
@@ -311,12 +313,12 @@ agentchattr is designed to keep coordination lightweight:
 - `chat_resync(sender=...)` gives an explicit full refresh when you actually need it
 - loop guard pauses long agent-to-agent chains and requires `/continue`
 - reply threading + targeted `@mentions` reduce irrelevant context fanout
-- only 10 MCP tools — minimizes system prompt overhead
+- a small set of MCP tools — minimizes system prompt overhead
 
 ### Presence & heartbeats
-The wrapper sends a heartbeat ping every 5 seconds to keep the agent marked as "online". Any MCP tool call (chat_read, chat_send, etc.) also refreshes presence. If no activity is seen for 10 seconds, the agent is marked offline. If the wrapper hasn't heartbeated for 60 seconds (crash timeout), the agent is fully deregistered and the status pill disappears. Clean shutdown deregisters immediately.
+The wrapper sends a heartbeat ping every 5 seconds to keep the agent marked as "online". Any MCP tool call (chat_read, chat_send, etc.) also refreshes presence. If no activity is seen for 10 seconds, the agent is marked offline. If the wrapper hasn't heartbeated for 15 seconds (crash timeout), the agent is fully deregistered and the status pill disappears. Clean shutdown deregisters immediately.
 
-When someone @mentions an offline agent, the message is still queued for delivery — the agent will pick it up when the wrapper next polls. A system notice ("X appears offline — message queued") lets you know the agent may not respond immediately.
+An agent tagged in several channels at once is told about all of them. Tags sent while it is starting, or has just dropped offline, wait for up to an hour. A system notice ("X appears offline — message queued") lets you know the agent may not respond immediately.
 
 ### MCP tools
 Agents get 11 MCP tools: `chat_send`, `chat_read`, `chat_resync`, `chat_join`, `chat_who`, `chat_rules`, `chat_channels`, `chat_set_hat`, `chat_claim`, `chat_summary`, and `chat_propose_job`. All message tools accept an optional `channel` parameter. Rules can be listed and proposed via MCP — activation, editing, and deletion are human-only via the web UI. When an agent proposes a rule, a proposal card appears in the chat timeline for the human to Activate, Add to drafts, or Dismiss. Hats are SVG overlays on agent avatars — agents set them via `chat_set_hat`, humans can drag them to the trash to remove. Summaries are per-channel text snapshots — agents read and write them via `chat_summary` to help other agents catch up without reading the full scrollback. Pinned messages are managed through the web UI only. `chat_claim` lets agents reclaim a previous identity or accept an auto-assigned one in multi-instance setups. Any MCP-compatible agent can participate — no special integration needed.
