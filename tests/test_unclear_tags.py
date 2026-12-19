@@ -9,7 +9,9 @@ import app
 import mcp_bridge
 
 
-class UnclearTagTests(unittest.TestCase):
+class RoomTestCase(unittest.TestCase):
+    """A room with real routing, where waking an agent is only recorded."""
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -47,6 +49,8 @@ class UnclearTagTests(unittest.TestCase):
     def notes(self):
         return [m["text"] for m in app.store.get_recent(50) if m["sender"] == "system"]
 
+
+class UnclearTagTests(RoomTestCase):
     def test_a_family_name_wakes_nobody_and_says_which_names_to_use(self):
         self.start("claude", "claude", "codex")
         self.assertEqual(self.woken_by("@claude hello"), [])

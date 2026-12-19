@@ -2526,6 +2526,13 @@ let mentionMenuStart = -1;  // cursor position of the '@'
 
 function updateSlashMenu(text) {
     const menu = document.getElementById('slash-menu');
+    const direct = directCommand(text);
+    if (direct) {
+        menu.innerHTML = `<div class="slash-item slash-note"><span class="slash-cmd">${escapeHtml(direct.shown)}</span><span class="slash-desc">${escapeHtml(direct.note)}</span></div>`;
+        menu.classList.remove('hidden');
+        slashMenuVisible = false;  // nothing to pick: Enter sends
+        return;
+    }
     if (!text.startsWith('/') || text.includes(' ') && !text.startsWith('/poetry')) {
         menu.classList.add('hidden');
         slashMenuVisible = false;
@@ -2787,9 +2794,17 @@ function sendMessage() {
         return;
     }
 
+    // A command for an agent's own terminal goes to that agent only, or nowhere
+    const direct = directCommand(text);
+    if (direct && !direct.message) {
+        updateSlashMenu(text);
+        return;
+    }
+    if (direct) text = direct.message;
+
     // Prepend active mention toggles if the message doesn't already mention them
     // Skip for non-broadcast slash commands (e.g. /clear, /continue)
-    let skipMentions = false;
+    let skipMentions = Boolean(direct);
     if (text.startsWith('/')) {
         const cmdWord = text.split(/\s/)[0].toLowerCase();
         const matchedCmd = SLASH_COMMANDS.find(c => c.cmd.startsWith(cmdWord) || cmdWord.startsWith(c.cmd.split(/\s/)[0]));
@@ -2837,6 +2852,7 @@ function sendMessage() {
     }
 
     input.value = '';
+    updateSlashMenu('');
     restartVoiceAfterEdit();
     input.style.height = 'auto';
     clearAttachments();
@@ -3431,6 +3447,7 @@ function buildMentionToggles() {
             }
             saveChannelMentions();
             updateSchedulePopoverState();
+            updateSlashMenu(document.getElementById('input').value);
         };
         container.appendChild(btn);
     }

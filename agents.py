@@ -45,6 +45,8 @@ class AgentTrigger:
         custom_prompt = kwargs.get("prompt", "")
         if isinstance(custom_prompt, str) and custom_prompt.strip():
             entry["prompt"] = custom_prompt.strip()
+            if kwargs.get("raw"):
+                entry["raw"] = True  # typed exactly as it is: no role, rules or hints added
         if job_id is not None:
             entry["job_id"] = job_id
 
@@ -69,6 +71,8 @@ class AgentTrigger:
         custom_prompt = kwargs.get("prompt", "")
         if isinstance(custom_prompt, str) and custom_prompt.strip():
             entry["prompt"] = custom_prompt.strip()
+            if kwargs.get("raw"):
+                entry["raw"] = True  # typed exactly as it is: no role, rules or hints added
         if job_id is not None:
             entry["job_id"] = job_id
 

@@ -46,6 +46,11 @@ class Router:
                 mentions.add(name)
         return list(mentions)
 
+    def direct_command(self, text: str) -> tuple[str, str] | None:
+        """('codex-cam', '/compact') for a message that is only "@codex-cam //compact"."""
+        m = re.fullmatch(r"\s*@([\w-]+)[ \t]+/(/[a-z][\w:-]*[^\n]*?)\s*", text or "", re.IGNORECASE)
+        return (m.group(1).lower(), m.group(2)) if m else None
+
     def _is_agent(self, sender: str) -> bool:
         return sender.lower() in self.agent_names
 

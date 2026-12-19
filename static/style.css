@@ -3876,6 +3876,7 @@ a.file-attachment:hover { border-color: var(--accent); }
 }
 
 #slash-menu.hidden { display: none; }
+#slash-menu .slash-note { cursor: default; background: none; }
 
 .slash-item {
     display: flex;

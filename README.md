@@ -172,6 +172,7 @@ Run multiple instances of the same provider — double-click the launcher again 
 
 - First Claude gets `claude`, second gets `claude-2`, third gets `claude-3`, etc.
 - With several running, tag one by its full name. A plain `@claude` tags nobody and lists the names to use; use `@all` to reach everyone
+- `@claude-2 //compact` types `/compact` into that agent's own terminal. It has to be the whole message, from a person, to one agent; the message box shows what will happen before you send it
 - Each instance gets a shifted color variant so they're visually distinct but clearly related
 - Click a status pill to rename any instance (e.g. "claude-2" → "code-review")
 - When a second instance connects, a naming lightbox prompts you to give it a role name

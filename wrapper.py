@@ -511,6 +511,21 @@ def _report_rule_sync(server_port: int, agent_name: str, epoch: int, token: str 
         pass
 
 
+def _type_raw_prompts(lines: list[str], inject_fn) -> list[str]:
+    """Type the prompts that must reach the CLI exactly as they are; returns the other lines."""
+    rest = []
+    for line in lines:
+        try:
+            data = json.loads(line)
+        except json.JSONDecodeError:
+            data = None
+        if isinstance(data, dict) and data.get("raw") is True and data.get("prompt"):
+            inject_fn(data["prompt"])
+        else:
+            rest.append(line)
+    return rest
+
+
 def _queue_watcher(get_identity_fn, inject_fn, *, is_multi_instance: bool = False, trigger_flag=None,
                    server_port: int = 8300, agent_name: str = "", get_token_fn=None,
                    refresh_interval: int = 10):
@@ -525,6 +540,7 @@ def _queue_watcher(get_identity_fn, inject_fn, *, is_multi_instance: bool = Fals
                 with open(queue_file, "r", encoding="utf-8") as f:
                     lines = f.readlines()
                 queue_file.write_text("", "utf-8")
+                lines = _type_raw_prompts(lines, inject_fn)
 
                 has_trigger = False
                 channel = "general"

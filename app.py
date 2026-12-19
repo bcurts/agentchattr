@@ -858,6 +858,12 @@ async def _handle_new_message(msg: dict):
     chat_msg = f"{sender}: {text}" if text else ""
     custom_prompt = text if is_hidden_session_request else ""
 
+    # "@codex-cam //compact": typed into that agent's terminal as it is. Only for people, one agent at a time.
+    direct = router.direct_command(text) if msg_type == "chat" and sender not in known_agents else None
+    raw = bool(direct and len(targets) == 1 and raw_targets == [direct[0]])
+    if raw:
+        custom_prompt = direct[1]
+
     # An agent gets this note back from chat_send instead.
     unclear = registry.unclear_tag_note(raw_targets) if registry and sender not in known_agents else ""
     if unclear:
@@ -882,7 +888,8 @@ async def _handle_new_message(msg: dict):
         if not mcp_bridge.is_online(target):
             store.add("system", f"{target} appears offline — message queued.", msg_type="system", channel=channel)
         if agents.is_available(target):
-            await agents.trigger(target, message=chat_msg, channel=channel, prompt=custom_prompt)
+            await agents.trigger(target, message=chat_msg, channel=channel, prompt=custom_prompt,
+                                 **({"raw": True} if raw else {}))
 
 
 # --- broadcasting ---
