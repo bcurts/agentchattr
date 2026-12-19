@@ -599,8 +599,9 @@ class RuntimeRegistry:
         """Resolve a name to actual registered instance names.
 
         If `name` is a registered instance, returns [name].
-        If `name` is a base family name with no exact match, returns all
-        active instances in that family (e.g. 'claude' → ['claude-prime']).
+        If `name` is a base family name with no exact match, returns the one
+        active instance in that family (e.g. 'claude' → ['claude-prime']), or
+        nobody when there are several: a tag must never wake a whole family.
         Otherwise returns [name] unchanged (for non-agent names like 'ben').
         """
         with self._lock:
@@ -611,8 +612,22 @@ class RuntimeRegistry:
                 members = [i.name for i in self._instances.values()
                            if i.base == name and i.state == "active"]
                 if members:
-                    return members
+                    return members if len(members) == 1 else []
             return [name]
+
+    def unclear_tag_note(self, names: list[str]) -> str:
+        """What to tell someone whose tag fits several agents, so woke none of them."""
+        notes = []
+        for name in names:
+            if self.resolve_to_instances(name):
+                continue
+            with self._lock:
+                members = sorted(i.name for i in self._instances.values()
+                                 if i.base == name and i.state == "active")
+            if members and not set(members) & set(names):
+                notes.append(f'"{name}" fits {len(members)} agents, so it tagged nobody. '
+                             f"Use a full name: {', '.join(members)}.")
+        return " ".join(notes)
 
     def resolve_name(self, name: str) -> str:
         """Follow rename chain to find current canonical name."""

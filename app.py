@@ -858,6 +858,11 @@ async def _handle_new_message(msg: dict):
     chat_msg = f"{sender}: {text}" if text else ""
     custom_prompt = text if is_hidden_session_request else ""
 
+    # An agent gets this note back from chat_send instead.
+    unclear = registry.unclear_tag_note(raw_targets) if registry and sender not in known_agents else ""
+    if unclear:
+        store.add("system", unclear, msg_type="system", channel=channel)
+
     # Session turn guard: if a session is active on this channel and the sender
     # is an agent, only allow triggering the agent whose turn it is.
     # Human @mentions are always allowed (the session engine handles pausing).
@@ -2093,6 +2098,9 @@ async def post_job_message(job_id: int, request: Request):
             else:
                 targets.append(t)
         targets = list(dict.fromkeys(targets))
+        unclear = registry.unclear_tag_note(raw_targets) if registry else ""
+        if unclear:
+            store.add("system", f"Job #{job_id}: {unclear}", msg_type="system", channel=channel)
 
         import mcp_bridge
         chat_msg = f"{sender}: {text}" if text else ""
