@@ -1673,6 +1673,26 @@ main#timeline {
     flex-shrink: 0;
 }
 
+/* Archive stays in reach at the bottom of a long list */
+.rules-group-header.channel-archive-header {
+    position: sticky;
+    bottom: -4px;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    padding: 8px;
+    background: var(--bg-header, #1e1e2e);
+}
+.rules-group-header.channel-archive-header.empty-group { opacity: 1; }
+.channel-archive-header.empty-group > span { opacity: 0.6; }
+.rules-group-header.channel-archive-header.drop-target {
+    background: linear-gradient(rgba(109, 138, 235, 0.12), rgba(109, 138, 235, 0.12)), var(--bg-header, #1e1e2e);
+}
+.channel-archive-items { flex-shrink: 0; }
+.channel-archive-items .channel-sidebar-row { width: 100%; }
+
 .channel-sidebar-row-actions {
     display: flex;
     gap: 2px;

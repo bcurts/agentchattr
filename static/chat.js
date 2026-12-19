@@ -2228,6 +2228,7 @@ function applySettings(data) {
     }
     if (data.channels && Array.isArray(data.channels)) {
         channelList = data.channels;
+        window.archivedChannels = data.archived_channels || [];
         // If active channel was deleted, switch to general
         if (!channelList.includes(activeChannel)) {
             activeChannel = 'general';

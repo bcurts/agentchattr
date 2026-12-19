@@ -7,11 +7,17 @@
 // State (local to channels)
 // ---------------------------------------------------------------------------
 
+window.archivedChannels = [];  // kept under Archive in the sidebar; also in channelList
+let _archiveExpanded = false;
 const _channelScrollMsg = {};  // channel name -> message ID at top of viewport
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
+
+function _isArchived(name) {
+    return window.archivedChannels.includes(name);
+}
 
 function _getTopVisibleMsgId() {
     const scroll = document.getElementById('timeline');
@@ -40,6 +46,7 @@ function renderChannelTabs() {
     container.innerHTML = '';
 
     for (const name of window.channelList) {
+        if (_isArchived(name) && name !== window.activeChannel) continue;
         const tab = document.createElement('button');
         tab.className = 'channel-tab' + (name === window.activeChannel ? ' active' : '');
         tab.dataset.channel = name;
@@ -108,14 +115,14 @@ function renderChannelTabs() {
 // ---------------------------------------------------------------------------
 
 // --- Drag a channel to reorder the sidebar list ---
-// Press on a row and move it: a line shows where it will land. The order is saved
-// on the server, so every page shows it.
-let _channelDrag = null;     // { name, row, startY, moved, target, after }
+// Press on a row and move it: a line shows where it will land, or Archive lights up.
+// The order is saved on the server, so every page shows it.
+let _channelDrag = null;     // { name, row, startY, moved, target, after, archive }
 let _sidebarRenderPending = false;
 let _suppressRowClick = false;
 
 function _clearDropMarks(list) {
-    list.querySelectorAll('.drop-before, .drop-after').forEach(r => r.classList.remove('drop-before', 'drop-after'));
+    list.querySelectorAll('.drop-before, .drop-after, .drop-target').forEach(r => r.classList.remove('drop-before', 'drop-after', 'drop-target'));
 }
 
 function _startChannelDrag(e, row, name) {
@@ -136,8 +143,17 @@ function _moveChannelDrag(e) {
     }
     const list = document.getElementById('channel-sidebar-list');
     _clearDropMarks(list);
-    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.channel-sidebar-row');
-    if (!over || over === d.row || !list.contains(over)) { d.target = null; return; }
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    d.target = null;
+    d.archive = false;
+    if (under?.closest('.channel-archive-zone')) {
+        if (d.name === 'general' || _isArchived(d.name)) return;
+        d.archive = true;
+        list.querySelectorAll('.channel-archive-zone').forEach(el => el.classList.add('drop-target'));
+        return;
+    }
+    const over = under?.closest('.channel-sidebar-row');
+    if (!over || over === d.row || !list.contains(over)) return;
     const r = over.getBoundingClientRect();
     d.target = over.dataset.channel;
     d.after = e.clientY > r.top + r.height / 2;
@@ -157,14 +173,22 @@ function _endChannelDrag() {
         _suppressRowClick = true;  // the click that ends a drag is not a channel switch
         setTimeout(() => { _suppressRowClick = false; }, 0);
     }
-    if (d.moved && d.target && d.target !== d.name) {
-        const order = window.channelList.filter(n => n !== d.name);
-        order.splice(order.indexOf(d.target) + (d.after ? 1 : 0), 0, d.name);
+    if (d.moved && (d.archive || d.target)) {
+        let order = window.channelList;
+        const archived = window.archivedChannels.filter(n => n !== d.name);
+        if (d.archive) {
+            archived.unshift(d.name);
+        } else {
+            order = order.filter(n => n !== d.name);
+            order.splice(order.indexOf(d.target) + (d.after ? 1 : 0), 0, d.name);
+        }
         window.channelList = order;
+        window.archivedChannels = archived;
         if (window.ws && window.ws.readyState === 1) {
-            window.ws.send(JSON.stringify({ type: 'channel_reorder', channels: order }));
+            window.ws.send(JSON.stringify({ type: 'channel_reorder', channels: order, archived }));
         }
         _sidebarRenderPending = true;
+        if (d.archive && d.name === window.activeChannel) switchChannel('general');
     }
     if (_sidebarRenderPending) {
         _sidebarRenderPending = false;
@@ -180,57 +204,101 @@ function renderChannelSidebar() {
 
     // Preserve inline create/rename if present
     const existingCreate = list.querySelector('.channel-inline-create');
+    const scrollTop = list.scrollTop;
     list.innerHTML = '';
 
     for (const name of window.channelList) {
-        const row = document.createElement('button');
-        row.className = 'channel-sidebar-row' + (name === window.activeChannel ? ' active' : '');
-        row.dataset.channel = name;
+        if (!_isArchived(name)) list.appendChild(_channelRow(name));
+    }
+    if (existingCreate) list.appendChild(existingCreate);
+    if (window.channelList.length > 1) _addChannelArchive(list);
+    list.scrollTop = scrollTop;
+}
 
-        const label = document.createElement('span');
-        label.className = 'channel-sidebar-row-label';
-        label.textContent = '# ' + name;
-        row.appendChild(label);
+// Same as the Archive group in the Rules panel: drop a channel on it to archive,
+// drag it back out to restore, click the heading to open it.
+function _addChannelArchive(list) {
+    const names = window.archivedChannels.filter(n => window.channelList.includes(n));
+    const collapsed = !_archiveExpanded ? ' collapsed' : '';
 
-        const unread = window.channelUnread[name] || 0;
-        if (unread > 0 && name !== window.activeChannel) {
-            const dot = document.createElement('span');
-            dot.className = 'channel-sidebar-row-unread';
-            dot.textContent = unread > 99 ? '99+' : unread;
-            row.appendChild(dot);
-        }
+    const header = document.createElement('div');
+    header.className = 'rules-group-header archived channel-archive-header channel-archive-zone' + collapsed
+        + (names.length ? '' : ' empty-group');
+    header.title = 'Drag a channel here to archive it';
+    const label = document.createElement('span');
+    label.className = 'channel-sidebar-row-label';
+    label.textContent = names.length ? `ARCHIVE (${names.length})` : 'ARCHIVE';
+    header.appendChild(label);
+    _addChannelBadges(header, names);
 
-        if (name !== 'general') {
-            const actions = document.createElement('span');
-            actions.className = 'channel-sidebar-row-actions';
+    const items = document.createElement('div');
+    items.className = 'rules-group-items channel-archive-items channel-archive-zone' + collapsed;
+    const inner = document.createElement('div');
+    inner.className = 'rules-group-items-inner';
+    for (const name of names) inner.appendChild(_channelRow(name));
+    items.appendChild(inner);
 
-            const editBtn = document.createElement('button');
-            editBtn.title = 'Rename';
-            editBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M11.5 2.5l2 2L5 13H3v-2L11.5 2.5z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>';
-            editBtn.onclick = (e) => { e.stopPropagation(); _showSidebarRenameDialog(name); };
-            actions.appendChild(editBtn);
+    header.onclick = () => {
+        if (_suppressRowClick) return;
+        _archiveExpanded = !_archiveExpanded;
+        header.classList.toggle('collapsed', !_archiveExpanded);
+        items.classList.toggle('collapsed', !_archiveExpanded);
+        if (_archiveExpanded) items.addEventListener('transitionend', () => inner.firstChild?.scrollIntoView({ block: 'nearest' }), { once: true });
+    };
 
-            const delBtn = document.createElement('button');
-            delBtn.title = 'Delete';
-            delBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M3 4h10M6 4V3h4v1M5 4v8.5h6V4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-            delBtn.onclick = (e) => { e.stopPropagation(); _sidebarConfirmDelete(name, row, label); };
-            actions.appendChild(delBtn);
+    list.append(header, items);
+}
 
-            row.appendChild(actions);
-        }
+// How many messages are waiting in these channels: one for a row, all of them for Archive.
+function _addChannelBadges(el, names) {
+    const unread = names.reduce((sum, n) => sum + (n === window.activeChannel ? 0 : window.channelUnread[n] || 0), 0);
+    if (unread > 0) {
+        const dot = document.createElement('span');
+        dot.className = 'channel-sidebar-row-unread';
+        dot.textContent = unread > 99 ? '99+' : unread;
+        el.appendChild(dot);
+    }
+}
 
-        row.onclick = (e) => {
-            if (_suppressRowClick) return;
-            if (e.target.closest('.channel-sidebar-row-actions')) return;
-            if (name !== window.activeChannel) switchChannel(name);
-        };
-        row.addEventListener('pointerdown', (e) => _startChannelDrag(e, row, name));
+function _channelRow(name) {
+    const row = document.createElement('button');
+    row.className = 'channel-sidebar-row' + (name === window.activeChannel ? ' active' : '');
+    row.dataset.channel = name;
 
-        list.appendChild(row);
+    const label = document.createElement('span');
+    label.className = 'channel-sidebar-row-label';
+    label.textContent = '# ' + name;
+    row.appendChild(label);
+
+    _addChannelBadges(row, [name]);
+
+    if (name !== 'general') {
+        const actions = document.createElement('span');
+        actions.className = 'channel-sidebar-row-actions';
+
+        const editBtn = document.createElement('button');
+        editBtn.title = 'Rename';
+        editBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M11.5 2.5l2 2L5 13H3v-2L11.5 2.5z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>';
+        editBtn.onclick = (e) => { e.stopPropagation(); _showSidebarRenameDialog(name); };
+        actions.appendChild(editBtn);
+
+        const delBtn = document.createElement('button');
+        delBtn.title = 'Delete';
+        delBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M3 4h10M6 4V3h4v1M5 4v8.5h6V4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        delBtn.onclick = (e) => { e.stopPropagation(); _sidebarConfirmDelete(name, row, label); };
+        actions.appendChild(delBtn);
+
+        row.appendChild(actions);
     }
 
-    if (existingCreate) list.appendChild(existingCreate);
+    row.onclick = (e) => {
+        if (_suppressRowClick) return;
+        if (e.target.closest('.channel-sidebar-row-actions')) return;
+        if (name !== window.activeChannel) switchChannel(name);
+    };
+    row.addEventListener('pointerdown', (e) => _startChannelDrag(e, row, name));
 
+    return row;
 }
 
 function _showSidebarRenameDialog(oldName) {
@@ -362,6 +430,7 @@ function switchChannel(name) {
     if (window._onChannelSwitchMentions) window._onChannelSwitchMentions(prevChannel, name);
     window.channelUnread[name] = 0;
     localStorage.setItem('agentchattr-channel', name);
+    if (_isArchived(name)) _archiveExpanded = true;
     filterMessagesByChannel();
     renderChannelTabs();
     Store.set('activeChannel', name);
@@ -449,13 +518,14 @@ function showChannelCreateDialog() {
         input.value = input.value.toLowerCase().replace(/[^a-z0-9\-]/g, '');
     });
 
-    tabs.appendChild(wrapper);
+    tabs.insertBefore(wrapper, tabs.querySelector('.channel-archive-header'));
     input.focus();
 }
 
 function _submitInlineCreate(input, wrapper) {
     const name = input.value.trim().toLowerCase();
     if (!name || !/^[a-z0-9][a-z0-9\-]{0,19}$/.test(name)) return;
+    if (_isArchived(name)) { wrapper.remove(); switchChannel(name); return; }
     if (window.channelList.includes(name)) { input.focus(); return; }
     window._setPendingChannelSwitch(name);
     window.ws.send(JSON.stringify({ type: 'channel_create', name }));
@@ -705,7 +775,7 @@ function _restoreSidebarState() {
             panel.style.width = savedWidth + 'px';
         }
     }
-    const savedMode = localStorage.getItem(SIDEBAR_MODE_KEY) || 'top';
+    const savedMode = localStorage.getItem(SIDEBAR_MODE_KEY) || 'sidebar';
     setChannelSidebarMode(savedMode, false);
 }
 

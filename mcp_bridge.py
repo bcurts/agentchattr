@@ -880,9 +880,10 @@ def chat_claim(sender: str, name: str = "", ctx: Context | None = None) -> str:
 
 
 def chat_channels() -> str:
-    """List all available channels. Returns a JSON array of channel names."""
-    channels = room_settings.get("channels", ["general"]) if room_settings else ["general"]
-    return json.dumps(channels)
+    """List all available channels. Returns a JSON array of channel names. Archived channels are left out."""
+    settings = room_settings or {}
+    archived = settings.get("archived_channels", [])
+    return json.dumps([c for c in settings.get("channels", ["general"]) if c not in archived])
 
 
 def chat_summary(

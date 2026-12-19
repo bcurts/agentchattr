@@ -173,6 +173,16 @@ def _load_settings():
         room_settings["channels"] = ["general"]
     elif "general" not in room_settings["channels"]:
         room_settings["channels"].insert(0, "general")
+    _set_archived_channels(room_settings.get("archived_channels"))
+
+
+def _set_archived_channels(names):
+    """Archived channels stay in "channels", history and all; this list only says
+    which ones the sidebar keeps under Archive. #general is never archived."""
+    known = set(room_settings["channels"]) - {"general"}
+    names = names if isinstance(names, list) else []
+    room_settings["archived_channels"] = [
+        n for n in dict.fromkeys(x for x in names if isinstance(x, str)) if n in known]
 
 
 def _save_settings():
@@ -1462,11 +1472,14 @@ async def websocket_endpoint(websocket: WebSocket):
                 await broadcast_settings()
 
             elif event.get("type") == "channel_reorder":
-                # The same channels in a new order (dragged in the sidebar).
+                # The same channels in a new order, or moved in or out of Archive
+                # (dragged in the sidebar).
                 order = [str(c).strip().lower() for c in (event.get("channels") or [])]
                 if sorted(order) != sorted(room_settings["channels"]) or len(set(order)) != len(order):
                     continue
                 room_settings["channels"] = order
+                if "archived" in event:
+                    _set_archived_channels(event["archived"])
                 _save_settings()
                 await broadcast_settings()
 
@@ -1483,6 +1496,8 @@ async def websocket_endpoint(websocket: WebSocket):
                     continue
                 idx = room_settings["channels"].index(old_name)
                 room_settings["channels"][idx] = new_name
+                _set_archived_channels([new_name if n == old_name else n
+                                        for n in room_settings.get("archived_channels", [])])
                 store.rename_channel(old_name, new_name)
                 import mcp_bridge
                 mcp_bridge.migrate_cursors_rename(old_name, new_name)
@@ -1507,6 +1522,7 @@ async def websocket_endpoint(websocket: WebSocket):
                 if name not in room_settings["channels"]:
                     continue
                 room_settings["channels"].remove(name)
+                _set_archived_channels(room_settings.get("archived_channels"))
                 store.delete_channel(name)
                 import mcp_bridge
                 mcp_bridge.migrate_cursors_delete(name)
