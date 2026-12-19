@@ -162,12 +162,11 @@ const SOUND_OPTIONS = [
 ];
 const DEFAULT_SOUND = 'soft-chime';
 const CROSS_CHANNEL_SOUND = 'pluck';
+const MENTION_SOUND = 'bright-ping';
 let soundPrefs = JSON.parse(localStorage.getItem('agentchattr-sounds') || '{}');
 const soundCache = {};
 
-function playNotificationSound(sender) {
-    const key = sender.toLowerCase();
-    const soundName = soundPrefs[key] || soundPrefs['default'] || DEFAULT_SOUND;
+function playSound(soundName) {
     if (soundName === 'none') return;
     if (!soundCache[soundName]) {
         soundCache[soundName] = new Audio(`/static/sounds/${soundName}.mp3`);
@@ -177,16 +176,23 @@ function playNotificationSound(sender) {
     audio.play().catch(() => {});  // ignore autoplay policy errors
 }
 
-function playCrossChannelSound() {
-    const soundName = soundPrefs['cross-channel'] || CROSS_CHANNEL_SOUND;
-    if (soundName === 'none') return;
-    if (!soundCache[soundName]) {
-        soundCache[soundName] = new Audio(`/static/sounds/${soundName}.mp3`);
-    }
-    const audio = soundCache[soundName];
-    audio.currentTime = 0;
-    audio.play().catch(() => {});
+function playNotificationSound(sender) {
+    playSound(soundPrefs[sender.toLowerCase()] || soundPrefs['default'] || DEFAULT_SOUND);
 }
+
+function playCrossChannelSound() {
+    playSound(soundPrefs['cross-channel'] || CROSS_CHANNEL_SOUND);
+}
+
+// '@me' cannot clash with an agent's name. Someone who muted the default sound keeps silence.
+function mentionSound() {
+    return soundPrefs['@me'] || (soundPrefs['default'] === 'none' ? 'none' : MENTION_SOUND);
+}
+
+function playMentionSound() {
+    playSound(mentionSound());
+}
+window.playMentionSound = playMentionSound;
 window.playCrossChannelSound = playCrossChannelSound;
 
 function buildSoundSettings() {
@@ -194,21 +200,22 @@ function buildSoundSettings() {
     if (!container) return;
     container.innerHTML = '';
 
-    // Default sound + cross-channel sound + per-agent rows
-    const agents = ['default', 'cross-channel', ...Object.keys(agentConfig)];
+    // Default sound + mentions + cross-channel sound + per-agent rows
+    const agents = ['default', '@me', 'cross-channel', ...Object.keys(agentConfig)];
     for (const name of agents) {
         const row = document.createElement('div');
         row.className = 'sound-row';
         const label = document.createElement('span');
         label.className = 'sound-label';
         label.textContent = name === 'default' ? 'Default sound'
+            : name === '@me' ? 'Mentions of you'
             : name === 'cross-channel' ? 'Background alerts'
             : (agentConfig[name]?.label || name);
         const select = document.createElement('select');
         select.className = 'sound-select';
         select.dataset.agent = name;
         const currentVal = soundPrefs[name]
-            || (name === 'default' ? DEFAULT_SOUND : name === 'cross-channel' ? CROSS_CHANNEL_SOUND : '');
+            || (name === 'default' ? DEFAULT_SOUND : name === '@me' ? mentionSound() : name === 'cross-channel' ? CROSS_CHANNEL_SOUND : '');
         for (const opt of SOUND_OPTIONS) {
             const o = document.createElement('option');
             o.value = opt.value;
@@ -216,8 +223,8 @@ function buildSoundSettings() {
             if (currentVal === opt.value) o.selected = true;
             select.appendChild(o);
         }
-        // Add "Use default" option for per-agent rows (not default or cross-channel)
-        if (name !== 'default' && name !== 'cross-channel') {
+        // Add "Use default" option for per-agent rows 
+        if (!['default', '@me', 'cross-channel'].includes(name)) {
             const o = document.createElement('option');
             o.value = '';
             o.textContent = 'Use default';
@@ -712,7 +719,13 @@ function handleServerEvent(event) {
         if (document.getElementById(`message-${event.data.id}`)) return;
         // Play notification sound for new messages from others (not joins, not when focused)
         if (soundEnabled && !document.hasFocus() && event.data.type !== 'join' && event.data.type !== 'leave' && event.data.type !== 'summary' && event.data.sender && event.data.sender.toLowerCase() !== username.toLowerCase()) {
-            playNotificationSound(event.data.sender);
+            const { id, sender, text, channel = 'general' } = event.data;
+            if (mentionsUser(text)) {
+                playMentionSound();
+                notifyMention({ id, sender, text, where: `#${channel}`, open: () => window.switchChannel(channel) });
+            } else {
+                playNotificationSound(sender);
+            }
         }
         appendMessage(event.data);
     } else if (event.type === 'agent_renamed') {
@@ -1270,9 +1283,10 @@ function appendMessage(msg, options = {}) {
         if (!options.history && soundEnabled && msg.type !== 'join' && msg.type !== 'leave') {
             channelUnread[msgChannel] = (channelUnread[msgChannel] || 0) + 1;
             renderChannelTabs();
-            // Play soft pluck for cross-channel chat messages from others (only when focused)
-            if (document.hasFocus() && msg.type === 'chat' && msg.sender && msg.sender.toLowerCase() !== username.toLowerCase()) {
-                playCrossChannelSound();
+            // Cross-channel messages from others, only when focused: a soft pluck, or the mention sound
+            if (document.hasFocus() && msg.sender && msg.sender.toLowerCase() !== username.toLowerCase()) {
+                if (mentionsUser(msg.text)) playMentionSound();
+                else if (msg.type === 'chat') playCrossChannelSound();
             }
         }
     }

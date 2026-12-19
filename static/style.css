@@ -428,6 +428,9 @@ header h1 {
 
 .settings-field input { width: 120px; }
 .settings-field input[type="number"] { width: 60px; }
+.settings-field input[type="color"] { width: 36px; height: 26px; padding: 2px; cursor: pointer; }
+.settings-field small { font-size: 12px; color: var(--text-dim); }
+.settings-field > .hidden { display: none; }
 .settings-field select { width: 130px; }
 
 .settings-field input:focus,

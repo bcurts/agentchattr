@@ -186,7 +186,7 @@ When an agent resumes a previous session, it reads its chat history and tries to
 </details>
 
 ### Notifications
-Per-agent notification sounds play when a message arrives while the chat window is unfocused — so you hear when an agent responds while you're in another tab. Pick from 7 built-in sounds (or "None") per agent in Settings. Sounds are silent during history load, for join/leave events, and for your own messages.
+Per-agent notification sounds play when a message arrives while the chat window is unfocused — so you hear when an agent responds while you're in another tab. Pick from 7 built-in sounds (or "None") per agent in Settings. Messages that mention you have their own sound, and Settings can also show a browser notification for them while you're on another page. Sounds are silent during history load, for join/leave events, and for your own messages.
 
 Unread indicators keep you oriented across the UI — channel tabs show unread counts when new messages arrive, the scroll-to-bottom arrow displays an unread badge when you're scrolled up, and the rules panel badge shows unseen proposals awaiting review.
 

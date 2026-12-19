@@ -1419,7 +1419,12 @@ function handleJobEvent(action, data) {
 
         // Play notification sound for new job messages from others (matching channel behavior)
         if (window.soundEnabled && !document.hasFocus() && msgType === 'chat' && !isSelfMessage && sender) {
-            window.playNotificationSound(sender);
+            if (window.mentionsUser(data.message.text)) {
+                window.playMentionSound();
+                window.notifyMention({ id: `job-${data.job_id}-${data.message.id}`, sender, text: data.message.text, where: 'a job', open: () => openJobFromBreadcrumb(data.job_id) });
+            } else {
+                window.playNotificationSound(sender);
+            }
         }
 
         // If we're viewing this job, append the message. Otherwise count unread.
@@ -1432,7 +1437,8 @@ function handleJobEvent(action, data) {
             jobUnread[data.job_id] = (jobUnread[data.job_id] || 0) + 1;
             // Play soft pluck for chat messages in other job threads
             if (window.soundEnabled && document.hasFocus() && msgType === 'chat' && window.playCrossChannelSound) {
-                window.playCrossChannelSound();
+                if (window.mentionsUser(data.message.text)) window.playMentionSound();
+                else window.playCrossChannelSound();
             }
         }
     } else if (action === 'message_delete') {
