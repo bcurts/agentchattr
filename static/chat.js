@@ -162,7 +162,7 @@ const SOUND_OPTIONS = [
 ];
 const DEFAULT_SOUND = 'soft-chime';
 const CROSS_CHANNEL_SOUND = 'pluck';
-const MENTION_SOUND = 'bright-ping';
+const MENTION_SOUND = 'gentle-pop';
 let soundPrefs = JSON.parse(localStorage.getItem('agentchattr-sounds') || '{}');
 const soundCache = {};
 
