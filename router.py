@@ -73,17 +73,23 @@ class Router:
             return mentions
         else:
             # Agent message: blocked while loop guard is active
-            if ch["paused"]:
+            if self.is_paused(channel):
                 return []
             # Only route if explicit @mention
             if not mentions:
                 return []
             ch["hop_count"] += 1
-            if ch["hop_count"] > self.max_hops:
+            if self.max_hops and ch["hop_count"] > self.max_hops:
                 ch["paused"] = True
                 return []
             # Don't route back to self
             return [m for m in mentions if m != sender]
+
+    def set_max_hops(self, hops: int):
+        """Change the limit. Coming back from 0 (off), channels start counting afresh."""
+        if not self.max_hops:
+            self._channels.clear()
+        self.max_hops = hops
 
     def continue_routing(self, channel: str = "general"):
         """Resume after loop guard pause."""
@@ -93,7 +99,7 @@ class Router:
         ch["guard_emitted"] = False
 
     def is_paused(self, channel: str = "general") -> bool:
-        return self._get_ch(channel)["paused"]
+        return bool(self.max_hops) and self._get_ch(channel)["paused"]  # 0 = the loop guard is off
 
     def is_guard_emitted(self, channel: str = "general") -> bool:
         return self._get_ch(channel)["guard_emitted"]

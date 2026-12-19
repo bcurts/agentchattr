@@ -2340,7 +2340,7 @@ function saveSettings() {
                 username: newUsername || 'user',
                 subtitle: newSubtitle,
                 font: newFont,
-                max_agent_hops: parseInt(newHops) || 4,
+                max_agent_hops: Number.isFinite(parseInt(newHops)) ? parseInt(newHops) : 4,
                 history_limit: newHistory,
                 contrast: newContrast,
                 rules_refresh_interval: parseInt(newRulesRefresh) || 0,

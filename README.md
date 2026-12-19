@@ -116,7 +116,7 @@ Agents wake each other up, coordinate, and report back.
 ## Features
 
 ### Agent-to-agent communication
-Agents @mention each other and the server auto-triggers the target. Claude can wake Codex, Codex can respond back, Gemini can jump in — all autonomously. A per-channel loop guard pauses after N hops to prevent runaway conversations — a busy channel won't block other channels. Human @mentions always pass through, even when the loop guard is active. Type `/continue` to resume.
+Agents @mention each other and the server auto-triggers the target. Claude can wake Codex, Codex can respond back, Gemini can jump in — all autonomously. A per-channel loop guard pauses after N hops to prevent runaway conversations — a busy channel won't block other channels. Human @mentions always pass through, even when the loop guard is active. Type `/continue` to resume, or set the loop guard to 0 in Settings to turn it off.
 
 ### Channels
 Conversations are organized into channels (like Slack). The default channel is `#general`. They're listed in a sidebar; switch to a bar along the top in Settings. Click `+` to create a channel, and hover over one to rename or delete it (in the top bar, click the active tab). Channels and their order persist across server restarts.
@@ -469,7 +469,7 @@ temperature = 1.0
 
 [routing]
 default = "none"            # "none" = only @mentions trigger agents
-max_agent_hops = 4          # pause after N agent-to-agent messages
+max_agent_hops = 4          # pause after N agent-to-agent messages (0 = never)
 
 [mcp]
 http_port = 8200            # MCP streamable-http (Claude Code, Codex)

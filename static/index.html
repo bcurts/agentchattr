@@ -82,7 +82,7 @@
             <div class="settings-field">
                 <label for="setting-hops">Loop guard</label>
                 <div class="sched-num-wrap">
-                    <input type="number" id="setting-hops" class="sched-pop-num" min="1" max="50" value="4" title="Max agent-to-agent hops before pausing">
+                    <input type="number" id="setting-hops" class="sched-pop-num" min="0" max="50" value="4" title="How many times agents can wake each other before the chat pauses for you. 0 = never pause.">
                     <div class="sched-num-btns">
                         <button type="button" onclick="stepNumInput('setting-hops',1)" tabindex="-1">&#9650;</button>
                         <button type="button" onclick="stepNumInput('setting-hops',-1)" tabindex="-1">&#9660;</button>
@@ -394,6 +394,6 @@
     <script src="/static/mentions.js?v=1"></script>
     <script src="/static/direct-command.js?v=1"></script>
     <script src="/static/agent-order.js?v=1"></script>
-    <script src="/static/chat.js?v=282"></script>
+    <script src="/static/chat.js?v=283"></script>
 </body>
 </html>

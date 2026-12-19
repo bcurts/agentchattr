@@ -1360,9 +1360,9 @@ async def websocket_endpoint(websocket: WebSocket):
                 if "max_agent_hops" in new:
                     try:
                         hops = int(new["max_agent_hops"])
-                        hops = max(1, min(hops, 50))
+                        hops = max(0, min(hops, 50))  # 0 = off
                         room_settings["max_agent_hops"] = hops
-                        router.max_hops = hops
+                        router.set_max_hops(hops)
                     except (ValueError, TypeError):
                         pass
                 if "contrast" in new and new["contrast"] in ("normal", "high"):
