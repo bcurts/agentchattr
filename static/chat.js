@@ -4434,12 +4434,12 @@ function _helpCardDefs() {
         },
         {
             id: 'hg-channels',
-            anchor: '#channel-tabs',
+            anchor: document.body.classList.contains('channels-in-sidebar') ? '.channel-sidebar-header' : '#channel-tabs',
             row: 'middle',
             light: true,
             wide: true,
             html:
-            '<div class="hg-module-title">Channels <span class="hg-loc">top bar</span></div>' +
+            '<div class="hg-module-title">Channels <span class="hg-loc">' + (document.body.classList.contains('channels-in-sidebar') ? 'sidebar' : 'top bar') + '</span></div>' +
             '<p class="hg-module-desc">Split conversations by topic. Each channel has its own message history.</p>' +
             '<div class="hg-mock-channels">' +
                 '<span class="hg-mock-ch active"># general</span>' +
@@ -4640,18 +4640,20 @@ function _openHelpAnchored(cardDefs) {
 function _positionHelpRows() {
     var header = document.querySelector('header');
     var channelBar = document.getElementById('channel-bar');
+    var inSidebar = document.body.classList.contains('channels-in-sidebar');
     var footer = document.querySelector('footer');
 
     var headerBottom = header ? header.getBoundingClientRect().bottom : 48;
-    var channelBarBottom = channelBar ? channelBar.getBoundingClientRect().bottom : headerBottom + 30;
+    var channelBarBottom = inSidebar ? headerBottom : channelBar ? channelBar.getBoundingClientRect().bottom : headerBottom + 30;
     var footerTop = footer ? footer.getBoundingClientRect().top : window.innerHeight - 60;
 
     var topRow = document.getElementById('hg-row-top');
     var middleRow = document.getElementById('hg-row-middle');
     var bottomRow = document.getElementById('hg-row-bottom');
 
-    // Channels first (right below channel bar)
+    // Channels first (right below channel bar, or beside the sidebar)
     if (middleRow) middleRow.style.top = (channelBarBottom + 6) + 'px';
+    if (middleRow && inSidebar) middleRow.style.left = (document.querySelector('.channel-sidebar-header').getBoundingClientRect().right + 6) + 'px';
 
     // Agents/Jobs/Rules below channels card
     if (topRow) {
@@ -4689,7 +4691,12 @@ function _drawHelpArrows() {
 
         var lineX1, lineY1, lineX2, lineY2;
 
-        if (def.row === 'top' || def.row === 'middle') {
+        if (def.row === 'middle' && cardRect.left > anchorRect.right) {
+            // Line from card left edge ACROSS to anchor right edge
+            lineX1 = cardRect.left;
+            lineX2 = anchorRect.right;
+            lineY1 = lineY2 = anchorRect.top + anchorRect.height / 2;
+        } else if (def.row === 'top' || def.row === 'middle') {
             // Line from card top-center UP to anchor bottom-center
             lineX1 = cardCx;
             lineY1 = cardRect.top;
