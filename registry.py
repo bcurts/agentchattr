@@ -32,13 +32,10 @@ class Instance:
 
 
 class RuntimeRegistry:
-    GRACE_PERIOD = 30  # seconds — name reserved after deregister
-
     def __init__(self, data_dir: str = "./data"):
         self._lock = threading.Lock()
         self._bases: dict[str, dict] = {}          # base name → config template
         self._instances: dict[str, Instance] = {}   # canonical name → Instance
-        self._reserved: dict[str, float] = {}       # name → deregister timestamp
         self._renames: dict[str, str] = {}           # old name → new name (for heartbeat redirect)
         self._reclaimable: dict[str, Instance] = {}  # name → deregistered Instance, recoverable on reconnect
         self._on_change_cbs: list = []
@@ -160,7 +157,6 @@ class RuntimeRegistry:
         if any(li.base == inst.base and li.slot == inst.slot for li in self._instances.values()):
             return
         self._reclaimable.pop(cand, None)
-        self._reserved.pop(cand, None)
         self._instances[cand] = inst
 
     def _evict_reclaimable_collisions_locked(self):
@@ -193,18 +189,10 @@ class RuntimeRegistry:
             if base not in self._bases:
                 return None
 
-            self._expire_reserved()
-
             # Find next free slot
             taken = {i.slot for i in self._instances.values() if i.base == base}
-            reserved = set()
-            for rn in self._reserved:
-                rb, rs = self._parse_name(rn)
-                if rb == base:
-                    reserved.add(rs)
-
             slot = 1
-            while slot in taken or slot in reserved:
+            while slot in taken:
                 slot += 1
 
             # When a 2nd instance registers, rename slot-1 from "base" to "base-1"
@@ -255,7 +243,7 @@ class RuntimeRegistry:
         return result
 
     def deregister(self, name: str, reclaimable: bool = False) -> dict | None:
-        """Remove an instance. Name is reserved for GRACE_PERIOD seconds.
+        """Remove an instance. Its name and color are free for the next one straight away.
 
         `reclaimable` decides whether the token survives:
           - True  — sleep / crash-timeout path: keep the instance (and its token)
@@ -276,7 +264,6 @@ class RuntimeRegistry:
             inst_removed = self._instances[name]
             base = inst_removed.base
             del self._instances[name]
-            self._reserved[name] = time.time()
             if reclaimable:
                 self._reclaimable[name] = inst_removed  # token recoverable on reconnect (sleep)
 
@@ -378,7 +365,6 @@ class RuntimeRegistry:
                             error = f"Slot {t_slot} already occupied in {inst.base} family"
                     if not error:
                         # Swap identity to target name
-                        self._reserved.pop(target_name, None)
                         old_name = inst.name
                         del self._instances[old_name]
                         inst.name = target_name
@@ -677,7 +663,6 @@ class RuntimeRegistry:
                 inst.state = "active"
                 self._instances[name] = inst
                 del self._reclaimable[name]
-                self._reserved.pop(name, None)
                 result = _inst_dict(inst)
                 reactivated = True
                 changed = True
@@ -732,12 +717,6 @@ class RuntimeRegistry:
             for k in stale:
                 del self._renames[k]
         self._save_renames()
-
-    def _expire_reserved(self):
-        """Remove expired reservations. Must hold lock."""
-        now = time.time()
-        self._reserved = {n: t for n, t in self._reserved.items()
-                          if now - t < self.GRACE_PERIOD}
 
 
 # --- Module-level helpers ---

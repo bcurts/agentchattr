@@ -53,14 +53,23 @@ class SessionReclaimTests(unittest.TestCase):
         self.assertIsNone(self.reg.resolve_token(token),
                           "deliberately deregistered token must stay stale, not reactivate")
 
+    def test_reopening_straight_away_keeps_the_name_and_color(self):
+        """Closed or crashed, the next launch gets the free slot, not 'claude-2' in another color."""
+        for crashed in (False, True):
+            first = self.reg.register("claude")
+            self.reg.deregister("claude", reclaimable=crashed)
+            again = self.reg.register("claude")
+            self.assertEqual([again[k] for k in ("name", "label", "color")],
+                             [first[k] for k in ("name", "label", "color")])
+            self.assertNotEqual(again["token"], first["token"])
+            self.reg.deregister("claude")
+
     def test_fresh_registration_supersedes_reclaimable(self):
         """A fresh relaunch (new token) must win; the old token must NOT reactivate."""
         first = self.reg.register("codex")
         old_tok = first["token"]
         self.reg.deregister("codex", reclaimable=True)
-        # The overnight gap is far longer than the 30s name-reservation grace, so the
-        # fresh morning relaunch reclaims the canonical 'codex' name (not 'codex-2').
-        self.reg._reserved.clear()
+        # The fresh relaunch gets the canonical 'codex' name (not 'codex-2').
         second = self.reg.register("codex")     # fresh relaunch, new token, same name
         new_tok = second["token"]
         self.assertEqual(second["name"], "codex")
@@ -120,7 +129,6 @@ class SessionReclaimTests(unittest.TestCase):
         old_tok = first["token"]
         self.reg.claim("claude", "claude-music")     # custom identity, base=claude slot=1
         self.reg.deregister("claude-music", reclaimable=True)          # crash-timeout / shutdown -> reclaimable
-        self.reg._reserved.clear()                   # overnight gap >> 30s name-reservation grace
         fresh = self.reg.register("claude")          # fresh relaunch of the base
         self.assertEqual(fresh["name"], "claude")
         self.assertIsNone(self.reg.resolve_token(old_tok),
