@@ -10,12 +10,21 @@ import os
 import time
 import threading
 import uuid
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 # Agent disconnect lines are no longer written. The ones already in a saved
 # log stay on disk but are left out of every read, so they neither clutter the
 # page nor fill the last-N window an agent reads.
 _HIDDEN_TYPES = frozenset({"leave"})
+
+
+def upload_name(url: str) -> str:
+    """The file name in an /uploads/ link, or "" if it could point outside the uploads folder."""
+    if not isinstance(url, str) or not url.startswith("/uploads/"):
+        return ""
+    # Windows rules on every system: there a backslash separates folders too.
+    name = PureWindowsPath(url).name
+    return "" if name in (".", "..") else name
 
 
 class MessageStore:
@@ -215,9 +224,9 @@ class MessageStore:
                     if m["id"] == mid:
                         # Collect attachment files for cleanup
                         for att in m.get("attachments", []):
-                            url = att.get("url", "")
-                            if url.startswith("/uploads/"):
-                                deleted_attachments.append(url.split("/")[-1])
+                            name = upload_name(att.get("url", ""))
+                            if name:
+                                deleted_attachments.append(name)
                         # Remove any associated todo
                         if mid in self._todos:
                             del self._todos[mid]

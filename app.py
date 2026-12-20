@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, UploadFile, File, Form
-from fastapi.requests import Request
+from fastapi.requests import HTTPConnection, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -231,7 +231,7 @@ def _host_allowed(host_header: str | None, allowed: set[str]) -> bool:
         return False
 
 
-def _origin_allowed(request: Request, allowed_origins: set[str]) -> bool:
+def _origin_allowed(request: HTTPConnection, allowed_origins: set[str]) -> bool:
     """True unless another website sent this request. Wrappers send no Origin."""
     origin = request.headers.get("origin")
     if not origin or origin in allowed_origins:
@@ -317,7 +317,21 @@ def _install_security_middleware(token: str, cfg: dict):
 
             return await call_next(request)
 
+    class WebSocketCheck:
+        """The middleware above never sees the page's live connection, so check it here."""
+        def __init__(self, inner):
+            self.inner = inner
+
+        async def __call__(self, scope, receive, send):
+            if scope["type"] == "websocket":
+                conn = HTTPConnection(scope)
+                if not (_host_allowed(conn.headers.get("host"), allowed_hosts) and _origin_allowed(conn, allowed_origins)):
+                    await send({"type": "websocket.close", "code": 1008})
+                    return
+            await self.inner(scope, receive, send)
+
     app.add_middleware(SecurityMiddleware)
+    app.add_middleware(WebSocketCheck)
 
 
 def configure(cfg: dict, session_token: str = ""):
@@ -2439,6 +2453,12 @@ async def get_platform():
     return JSONResponse({"platform": sys.platform})
 
 
+def _is_network_path(path: str) -> bool:
+    """A Windows share such as \\\\host\\folder. WSL's own folders look the same but are local."""
+    path = path.replace("\\", "/").lower()
+    return path.startswith("//") and not path.startswith(("//wsl$/", "//wsl.localhost/"))
+
+
 @app.post("/api/open-path")
 async def open_path(body: dict):
     """Open a file or directory in the native file manager.
@@ -2454,6 +2474,9 @@ async def open_path(body: dict):
     path = body.get("path", "")
     if not path:
         return JSONResponse({"error": "no path"}, status_code=400)
+    # Even checking that a share exists makes Windows sign in to that computer, so refuse first.
+    if sys.platform == "win32" and _is_network_path(path):
+        return JSONResponse({"error": "network paths are not opened"}, status_code=400)
 
     p = Path(path)
     try:

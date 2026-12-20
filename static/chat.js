@@ -370,7 +370,21 @@ function renderMarkdown(text) {
 
 // Last step for anything built from message text: keeps formatting and links, drops
 // event handlers, scripts and javascript: links however they got in.
+// The only style a message needs is the color of a name, so nothing can be drawn over the page.
 function sanitizeHtml(html) {
+    DOMPurify.addHook('uponSanitizeAttribute', keepOnlyColor);
+    try {
+        return _sanitizeHtml(html);
+    } finally {
+        DOMPurify.removeHook('uponSanitizeAttribute');
+    }
+}
+
+function keepOnlyColor(node, attr) {
+    if (attr.attrName === 'style' && !/^color: ?[^;:{}]+;?$/.test(attr.attrValue)) attr.keepAttr = false;
+}
+
+function _sanitizeHtml(html) {
     return DOMPurify.sanitize(html, {
         ALLOWED_TAGS: ['a', 'b', 'blockquote', 'br', 'code', 'del', 'em', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
             'hr', 'i', 'img', 'input', 'li', 'ol', 'p', 'pre', 'span', 'strong', 'table', 'tbody', 'td', 'th',

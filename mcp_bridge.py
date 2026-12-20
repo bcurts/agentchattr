@@ -15,6 +15,8 @@ from pathlib import Path
 from mcp.server.fastmcp import Context, FastMCP
 from mcp.server.transport_security import TransportSecuritySettings
 
+from store import upload_name
+
 log = logging.getLogger(__name__)
 
 # Shared state — set by run.py before starting
@@ -362,9 +364,8 @@ def _resolve_attachments(attachments: list[dict]) -> list[dict]:
     resolved = []
     for att in attachments:
         a = dict(att)
-        url = a.get("url", "")
-        if url.startswith("/uploads/"):
-            filename = url.split("/")[-1]
+        filename = upload_name(a.get("url", ""))
+        if filename:
             a["file_path"] = str(upload_dir / filename)
         resolved.append(a)
     return resolved

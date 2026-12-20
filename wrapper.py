@@ -546,6 +546,12 @@ def _prompts_for(notes: list[dict]) -> list[tuple[str, bool]]:
     return prompts
 
 
+def _one_line(text: str) -> str:
+    """Control characters become spaces: a carriage return would press Enter early, and an
+    escape could end the paste. Several lines also trip paste detection in some CLIs."""
+    return re.sub(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]", " ", text)
+
+
 def _queue_watcher(get_identity_fn, inject_fn, *, is_multi_instance: bool = False, trigger_flag=None,
                    server_port: int = 8300, agent_name: str = "", get_token_fn=None,
                    refresh_interval: int = 10, start_delay: float = 0):
@@ -566,7 +572,7 @@ def _queue_watcher(get_identity_fn, inject_fn, *, is_multi_instance: bool = Fals
 
                 for prompt, raw in prompts:
                     if raw:
-                        inject_fn(prompt)
+                        inject_fn(_one_line(prompt))
                         continue
 
                     # Use current identity (may have changed via rename)
@@ -600,10 +606,7 @@ def _queue_watcher(get_identity_fn, inject_fn, *, is_multi_instance: bool = Fals
                     if first_mention and is_multi_instance:
                         prompt += _IDENTITY_HINT
                         first_mention = False
-                    # Flatten to single line — multi-line text triggers paste
-                    # detection in CLIs (Claude Code shows "[Pasted text +N]")
-                    # which can break injection of long session prompts
-                    inject_fn(prompt.replace("\n", " "))
+                    inject_fn(_one_line(prompt))
         except Exception:
             pass
 
