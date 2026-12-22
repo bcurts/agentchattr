@@ -257,7 +257,7 @@ def chat_send(
                 targets = []
                 for t in raw_targets:
                     if registry:
-                        targets.extend(registry.resolve_to_instances(t))
+                        targets.extend(registry.resolve_to_instances(t, job_channel))
                     else:
                         targets.append(t)
                 targets = list(dict.fromkeys(targets))
@@ -272,7 +272,8 @@ def chat_send(
                                             channel=job_channel, job_id=job_id)
 
         return f"Sent to job #{job_id} (msg_id={msg['id']})" + (
-            " [suggestion]" if msg_type == "suggestion" else "") + _unclear_tag_note(text)
+            " [suggestion]" if msg_type == "suggestion" else "") + _unclear_tag_note(
+                text, (jobs.get(job_id) or {}).get("channel", "general"))
 
     attachments = []
     if image_path:
@@ -314,7 +315,7 @@ def chat_send(
     _mark_own_message_read(sender, msg, channel)
     with _presence_lock:
         _presence[sender] = time.time()
-    return f"Sent (id={msg['id']})" + _unclear_tag_note(message)
+    return f"Sent (id={msg['id']})" + _unclear_tag_note(message, channel)
 
 
 def chat_propose_job(
@@ -536,9 +537,9 @@ def _update_cursor(sender: str, msgs: list[dict], channel: str | None):
         _save_cursors()
 
 
-def _unclear_tag_note(text: str) -> str:
+def _unclear_tag_note(text: str, channel: str) -> str:
     """Tells an agent that a tag in its message fits several agents and woke none."""
-    note = registry.unclear_tag_note(router.parse_mentions(text)) if registry and router else ""
+    note = registry.unclear_tag_note(router.parse_mentions(text), channel) if registry and router else ""
     return f" Note: {note}" if note else ""
 
 

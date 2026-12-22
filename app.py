@@ -382,6 +382,7 @@ def configure(cfg: dict, session_token: str = ""):
     registry = RuntimeRegistry(data_dir=data_dir)
     registry.seed(cfg.get("agents", {}))
     registry.on_change(_on_registry_change)
+    registry.get_channels = lambda: room_settings.get("channels", [])
 
     # Router starts with base agent names (backward compat for direct MCP users),
     # registry.on_change updates it dynamically when instances register/deregister
@@ -392,6 +393,7 @@ def configure(cfg: dict, session_token: str = ""):
         max_hops=max_hops,
         online_checker=lambda: set(registry.get_active_names()) if registry else set(),
     )
+    router.is_elsewhere = registry.is_elsewhere
     agents = AgentTrigger(registry, data_dir=data_dir)
 
     # Sessions
@@ -861,7 +863,7 @@ async def _handle_new_message(msg: dict):
     targets = []
     for t in raw_targets:
         if registry:
-            targets.extend(registry.resolve_to_instances(t))
+            targets.extend(registry.resolve_to_instances(t, channel))
         else:
             targets.append(t)
     targets = list(dict.fromkeys(targets))  # dedupe, preserve order
@@ -889,7 +891,7 @@ async def _handle_new_message(msg: dict):
         custom_prompt = direct[1]
 
     # An agent gets this note back from chat_send instead.
-    unclear = registry.unclear_tag_note(raw_targets) if registry and sender not in known_agents else ""
+    unclear = registry.unclear_tag_note(raw_targets, channel) if registry and sender not in known_agents else ""
     if unclear:
         store.add("system", unclear, msg_type="system", channel=channel)
 
@@ -2023,7 +2025,7 @@ async def trigger_agent_silent(request: Request):
     # Resolve to instances if multi-instance
     targets = [agent_name]
     if registry:
-        resolved = registry.resolve_to_instances(agent_name)
+        resolved = registry.resolve_to_instances(agent_name, channel)
         if resolved:
             targets = resolved
     for target in targets:
@@ -2132,11 +2134,11 @@ async def post_job_message(job_id: int, request: Request):
         targets = []
         for t in raw_targets:
             if registry:
-                targets.extend(registry.resolve_to_instances(t))
+                targets.extend(registry.resolve_to_instances(t, channel))
             else:
                 targets.append(t)
         targets = list(dict.fromkeys(targets))
-        unclear = registry.unclear_tag_note(raw_targets) if registry else ""
+        unclear = registry.unclear_tag_note(raw_targets, channel) if registry else ""
         if unclear:
             store.add("system", f"Job #{job_id}: {unclear}", msg_type="system", channel=channel)
 

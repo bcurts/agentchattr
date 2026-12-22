@@ -10,6 +10,7 @@ class Router:
         self.default_mention = default_mention
         self.max_hops = max_hops
         self._online_checker = online_checker  # callable() -> set of online agent names
+        self.is_elsewhere = lambda name, channel: False  # set by app.py: agents @all leaves out
         # Per-channel state: { channel: { hop_count, paused, guard_emitted } }
         self._channels: dict[str, dict] = {}
         self._build_pattern()
@@ -31,17 +32,15 @@ class Router:
             rf"@({alternatives})(?![\w-])", re.IGNORECASE
         )
 
-    def parse_mentions(self, text: str) -> list[str]:
+    def parse_mentions(self, text: str, channel: str = "") -> list[str]:
         mentions = set()
         for match in self._mention_re.finditer(text):
             name = match.group(1).lower()
             if name in ("both", "all"):
                 # Only tag online agents when using @all
-                if self._online_checker:
-                    online = self._online_checker()
-                    mentions.update(n for n in self.agent_names if n in online)
-                else:
-                    mentions.update(self.agent_names)
+                online = self._online_checker() if self._online_checker else self.agent_names
+                mentions.update(n for n in self.agent_names if n in online
+                                and not (channel and self.is_elsewhere(n, channel)))
             else:
                 mentions.add(name)
         return list(mentions)
@@ -57,7 +56,7 @@ class Router:
     def get_targets(self, sender: str, text: str, channel: str = "general") -> list[str]:
         """Determine which agents should receive this message."""
         ch = self._get_ch(channel)
-        mentions = self.parse_mentions(text)
+        mentions = self.parse_mentions(text, channel)
 
         if not self._is_agent(sender):
             # Human message resets hop counter and unpauses
