@@ -38,6 +38,7 @@ class RuntimeRegistry:
         self._instances: dict[str, Instance] = {}   # canonical name → Instance
         self._renames: dict[str, str] = {}           # old name → new name (for heartbeat redirect)
         self._reclaimable: dict[str, Instance] = {}  # name → deregistered Instance, recoverable on reconnect
+        self.get_channels = list                     # set by app.py: the names of all channels
         self._on_change_cbs: list = []
         self._data_dir = Path(data_dir)
         self._load_renames()
@@ -581,9 +582,21 @@ class RuntimeRegistry:
                 return _inst_dict(matches[0])
         return None
 
-    def resolve_to_instances(self, name: str) -> list[str]:
+    def _channel_of(self, inst: Instance) -> str:
+        """The channel an agent is named for: 'dev' for claude-dev, if there is a #dev."""
+        own = inst.name.removeprefix(f"{inst.base}-")
+        return own if own != inst.base and own in self.get_channels() else ""
+
+    def is_elsewhere(self, name: str, channel: str) -> bool:
+        """Is this agent named for another channel? Then only its full name reaches it here."""
+        with self._lock:
+            inst = self._instances.get(name)
+            return bool(inst and self._channel_of(inst) not in ("", channel))
+
+    def resolve_to_instances(self, name: str, channel: str = "") -> list[str]:
         """Resolve a name to actual registered instance names.
 
+        In #dev, 'claude' is claude-dev if there is one, and never claude-docs if there is a #docs.
         If `name` is a registered instance, returns [name].
         If `name` is a base family name with no exact match, returns the one
         active instance in that family (e.g. 'claude' → ['claude-prime']), or
@@ -591,28 +604,34 @@ class RuntimeRegistry:
         Otherwise returns [name] unchanged (for non-agent names like 'ben').
         """
         with self._lock:
+            family = [i for i in self._instances.values() if i.base == name and i.state == "active"]
+            if channel:
+                for i in family:
+                    if self._channel_of(i) == channel:
+                        return [i.name]
             if name in self._instances:
                 return [name]
             # Check if it's a base name with registered family members
-            if name in self._bases:
-                members = [i.name for i in self._instances.values()
-                           if i.base == name and i.state == "active"]
-                if members:
-                    return members if len(members) == 1 else []
+            if family:
+                members = [i.name for i in family if not channel or not self._channel_of(i)]
+                return members if len(members) == 1 else []
             return [name]
 
-    def unclear_tag_note(self, names: list[str]) -> str:
+    def unclear_tag_note(self, names: list[str], channel: str = "") -> str:
         """What to tell someone whose tag fits several agents, so woke none of them."""
         notes = []
         for name in names:
-            if self.resolve_to_instances(name):
+            if self.resolve_to_instances(name, channel):
                 continue
             with self._lock:
                 members = sorted(i.name for i in self._instances.values()
                                  if i.base == name and i.state == "active")
             if members and not set(members) & set(names):
-                notes.append(f'"{name}" fits {len(members)} agents, so it tagged nobody. '
-                             f"Use a full name: {', '.join(members)}.")
+                if all(self.is_elsewhere(m, channel) for m in members):
+                    why = f'No {name} is connected for #{channel}, so "{name}" tagged nobody.'
+                else:
+                    why = f'"{name}" fits {len(members)} agents, so it tagged nobody.'
+                notes.append(f"{why} Use a full name: {', '.join(members)}.")
         return " ".join(notes)
 
     def resolve_name(self, name: str) -> str:

@@ -177,6 +177,7 @@ Run multiple instances of the same provider — double-click the launcher again 
 - The first Claude is `claude`. When a second joins, they become `claude-1` and `claude-2`, then `claude-3`, etc.
 - Close an agent and open it again, and it gets the same default name and color back
 - With several running, tag one by its full name. A plain `@claude` tags nobody and lists the names to use; use `@all` to reach everyone
+- To give a channel its own agent, name it after the channel, like `claude-dev` for #dev. A plain `@claude` in #dev then reaches that one, and `@claude` or `@all` in other channels leaves it alone. Its full name works everywhere
 - Drag the agents in the header, or their buttons above the message box, into the order you want. This browser remembers it
 - Each instance gets a shifted color variant so they're visually distinct but clearly related
 - Click a status pill to rename any instance (e.g. "claude-2" → "code-review")
