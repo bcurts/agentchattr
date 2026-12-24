@@ -552,18 +552,37 @@ def _one_line(text: str) -> str:
     return re.sub(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]", " ", text)
 
 
+def _can_wait(queue_file: Path) -> bool:
+    """True if notes are waiting that may stay queued. A direct command expires within a minute,
+    so a queue holding one is never held."""
+    try:
+        text = queue_file.read_text("utf-8", errors="replace")
+    except OSError:
+        return False
+    return bool(text) and '"raw": true' not in text
+
+
 def _queue_watcher(get_identity_fn, inject_fn, *, is_multi_instance: bool = False, trigger_flag=None,
                    server_port: int = 8300, agent_name: str = "", get_token_fn=None,
-                   refresh_interval: int = 10, start_delay: float = 0):
+                   refresh_interval: int = 10, start_delay: float = 0,
+                   is_busy_fn=None, wake_hold_seconds: float = 0):
     """Poll queue file and inject an MCP read task when triggered."""
     first_mention = True
     last_rules_epoch = 0  # 0 = unknown/cold start — will inject on first trigger
     trigger_count = 0
+    held_since = None  # when the notes now waiting were first held back
     time.sleep(start_delay)
     while True:
         try:
             _, queue_file = get_identity_fn()
-            prompts = _prompts_for(take_notes(queue_file))
+            # While the seat is working, leave the notes queued so they arrive as one wake
+            hold = bool(wake_hold_seconds and is_busy_fn and is_busy_fn() and _can_wait(queue_file))
+            if hold:
+                held_since = time.monotonic() if held_since is None else held_since
+                hold = time.monotonic() - held_since < wake_hold_seconds  # a stuck "busy" only delays
+            if not hold:
+                held_since = None
+            prompts = [] if hold else _prompts_for(take_notes(queue_file))
             if prompts:
                 # Signal activity BEFORE injecting — covers the thinking phase
                 if trigger_flag is not None:
@@ -842,6 +861,9 @@ def main():
     _is_multi_instance = registration.get("slot", 1) > 1
     _trigger_flag = [False]  # shared: queue watcher sets True, activity checker reads
     _refresh_interval = 10  # default; overridden per-trigger by server settings
+    _seat_busy = [False]  # shared: activity monitor writes, queue watcher reads
+    # Capped well under the hour after which a queued note expires
+    _wake_hold = min(float(agent_cfg.get("wake_hold_seconds", 180)), 1800)
 
     def start_watcher(inject_fn):
         nonlocal _watcher_inject_fn, _watcher_thread
@@ -852,7 +874,8 @@ def main():
             kwargs={"is_multi_instance": _is_multi_instance, "trigger_flag": _trigger_flag,
                     "server_port": server_port, "agent_name": assigned_name,
                     "get_token_fn": get_token, "refresh_interval": _refresh_interval,
-                    "start_delay": CLI_START_TIME},
+                    "start_delay": CLI_START_TIME,
+                    "is_busy_fn": lambda: _seat_busy[0], "wake_hold_seconds": _wake_hold},
             daemon=True,
         )
         _watcher_thread.start()
@@ -867,7 +890,8 @@ def main():
                     args=(get_identity, _watcher_inject_fn),
                     kwargs={"is_multi_instance": _is_multi_instance, "trigger_flag": _trigger_flag,
                             "server_port": server_port, "agent_name": assigned_name,
-                            "get_token_fn": get_token, "refresh_interval": _refresh_interval},
+                            "get_token_fn": get_token, "refresh_interval": _refresh_interval,
+                            "is_busy_fn": lambda: _seat_busy[0], "wake_hold_seconds": _wake_hold},
                     daemon=True,
                 )
                 _watcher_thread.start()
@@ -892,6 +916,7 @@ def main():
                 continue
             try:
                 active = _activity_checker()
+                _seat_busy[0] = active
                 now = time.time()
                 # Send on state change, periodically while active (refresh lease),
                 # or periodically while idle (keep presence alive)
