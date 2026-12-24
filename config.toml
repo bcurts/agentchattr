@@ -8,6 +8,8 @@ data_dir = "./data"
 # "command" is the CLI command (must be on PATH).
 # "args" (optional) is a list of extra CLI flags passed on every launch, e.g.
 #   args = ["--model", "opus", "--append-system-prompt-file", "/path/persona.md"]
+# "wake_hold_seconds" (optional, default 180) is the longest a mention waits for a busy
+# agent, so that several arrive as one prompt. 0 types each one as soon as it lands.
 
 [agents.claude]
 command = "claude"
