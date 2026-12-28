@@ -300,12 +300,12 @@ class MessageStore:
             if modified:
                 self._rewrite()
 
-    def rename_sender(self, old_name: str, new_name: str) -> int:
-        """Rename sender on all messages from old_name to new_name. Returns count updated."""
+    def rename_sender(self, old_name: str, new_name: str, since: float = 0) -> int:
+        """Rename sender on messages from old_name (posted after `since`) to new_name. Returns count updated."""
         with self._lock:
             count = 0
             for m in self._messages:
-                if m.get("sender") == old_name:
+                if m.get("sender") == old_name and m.get("timestamp", 0) >= since:
                     m["sender"] = new_name
                     count += 1
             if count:

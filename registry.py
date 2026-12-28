@@ -39,6 +39,7 @@ class RuntimeRegistry:
         self._renames: dict[str, str] = {}           # old name → new name (for heartbeat redirect)
         self._reclaimable: dict[str, Instance] = {}  # name → deregistered Instance, recoverable on reconnect
         self._on_change_cbs: list = []
+        self.on_self_rename = None  # callable(old, new, since), see claim()
         self._data_dir = Path(data_dir)
         self._load_renames()
         self._load_instances()
@@ -309,9 +310,14 @@ class RuntimeRegistry:
         - sender='claude', no target: assign first unclaimed claude instance
         - sender='claude', target='claude-music': assign unclaimed instance AND rename
         - sender='claude-2' (exact match): confirm that specific instance
+
+        A new name is reported to on_self_rename(old, new, since) before anyone sees the new
+        agent list. Only posts made after `since` are this agent's: a plain name like 'claude-2'
+        goes to whoever starts next, so older posts under it were somebody else's.
         """
         error = None
         result = None
+        renamed = None
         with self._lock:
             # Recover a reclaimable identity (e.g. deregistered by crash-timeout during sleep)
             self._restore_reclaimable_locked(sender, target_name)
@@ -385,6 +391,8 @@ class RuntimeRegistry:
                         self._instances[target_name] = inst
                         # Track rename so wrapper can discover it via heartbeat
                         self._renames[old_name] = target_name
+                        plain = self._parse_name(old_name)[0] == inst.base
+                        renamed = (old_name, target_name, inst.registered_at if plain else 0)
                         result = _inst_dict(inst)
 
             # If we activated/renamed a live instance into a (base, slot), drop any
@@ -394,6 +402,8 @@ class RuntimeRegistry:
 
         if error:
             return error
+        if renamed and self.on_self_rename:
+            self.on_self_rename(*renamed)
         self._notify()
         self._save_renames()
         self._save_instances()

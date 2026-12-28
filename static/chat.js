@@ -736,11 +736,13 @@ function handleServerEvent(event) {
             if (people.delete(event.old_name)) people.add(event.new_name);
         }
         // Migrate the per-channel remembered toggles too
-        for (const ch of Object.keys(_channelMentions)) {
-            const arr = _channelMentions[ch];
-            const idx = arr.indexOf(event.old_name);
-            if (idx !== -1) arr[idx] = event.new_name;
+        for (const lists of [_channelMentions, _savedMentions]) {
+            for (const arr of Object.values(lists)) {
+                const idx = arr.indexOf(event.old_name);
+                if (idx !== -1) arr[idx] = event.new_name;
+            }
         }
+        try { localStorage.setItem(CHANNEL_MENTIONS_KEY, JSON.stringify(_savedMentions)); } catch (e) {}
         // Update sender name, color, and avatar on all existing messages in the DOM
         const newColor = getColor(event.new_name);
         const newAvatar = getAvatarSvg(event.new_name);

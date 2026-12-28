@@ -382,6 +382,7 @@ def configure(cfg: dict, session_token: str = ""):
     registry = RuntimeRegistry(data_dir=data_dir)
     registry.seed(cfg.get("agents", {}))
     registry.on_change(_on_registry_change)
+    registry.on_self_rename = _on_self_rename
 
     # Router starts with base agent names (backward compat for direct MCP users),
     # registry.on_change updates it dynamically when instances register/deregister
@@ -1066,6 +1067,16 @@ async def broadcast_agents():
         except Exception:
             dead.add(client)
     ws_clients.difference_update(dead)
+
+
+def _on_self_rename(old: str, new: str, since: float):
+    """An agent picked its own name (chat_claim): everything follows it, as when a human renames it."""
+    import mcp_bridge
+    mcp_bridge.migrate_identity(old, new)
+    if _event_loop:
+        event = json.dumps({"type": "agent_renamed", "old_name": old, "new_name": new})
+        asyncio.run_coroutine_threadsafe(_broadcast(event), _event_loop)
+    store.rename_sender(old, new, since)
 
 
 def _on_registry_change():
