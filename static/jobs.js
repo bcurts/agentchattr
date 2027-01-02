@@ -54,9 +54,9 @@ window._messageRenderers['job_created'] = function (el, msg) {
         el.dataset.hiddenReason = 'no-job-data';
     }
     if (actId) {
-        el.innerHTML = `<span class="job-breadcrumb-link" onclick="openJobFromBreadcrumb(${Number(actId)})" title="Open job">
+        el.innerHTML = `<span class="job-breadcrumb-link" onclick="openJobFromBreadcrumb(${Number(actId)})" title="${i18n.t('Open job')}">
             <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" style="vertical-align:-2px;margin-right:4px;opacity:0.6"><rect x="2" y="1" width="5" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="9" y="8" width="5" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>
-            New job: <em>${window.escapeHtml(msg.text.replace('Job created: ', ''))}</em></span>`;
+            ${i18n.t('New job:')} <em>${window.escapeHtml(msg.text.replace('Job created: ', ''))}</em></span>`;
     } else {
         el.innerHTML = `<span class="msg-text">${window.escapeHtml(msg.text)}</span>`;
     }
@@ -117,7 +117,7 @@ function _collapseJobBreadcrumbs(container, newEl) {
     group.className = 'job-group';
     const summary = document.createElement('div');
     summary.className = 'job-group-summary';
-    summary.innerHTML = `<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" style="vertical-align:-2px;margin-right:4px;opacity:0.6"><rect x="2" y="1" width="5" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="9" y="8" width="5" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>${crumbs.length} jobs were started`;
+    summary.innerHTML = `<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" style="vertical-align:-2px;margin-right:4px;opacity:0.6"><rect x="2" y="1" width="5" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="9" y="8" width="5" height="7" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>${crumbs.length} ${i18n.t('jobs were started')}`;
     summary.onclick = () => {
         group.classList.toggle('expanded');
     };
@@ -147,7 +147,7 @@ function _repairJobGroup(group) {
         // Update the count text
         const summary = group.querySelector('.job-group-summary');
         if (summary) {
-            summary.innerHTML = summary.innerHTML.replace(/\d+ jobs were started/, `${remaining.length} jobs were started`);
+            summary.lastChild.textContent = `${remaining.length} ${i18n.t('jobs were started')}`;
         }
     }
 }
@@ -321,10 +321,10 @@ function updateJobReplyTargetUI() {
     if (selected) {
         dot.style.background = selected.color || 'var(--accent)';
         nameEl.textContent = selected.label || selected.name;
-        btn.title = `Reply target: ${selected.label || selected.name} (Tab to cycle)`;
+        btn.title = `${i18n.t('Reply target:')} ${selected.label || selected.name} ${i18n.t('(Tab to cycle)')}`;
     } else {
-        nameEl.textContent = 'none';
-        btn.title = 'Reply target: none (Tab to choose)';
+        nameEl.textContent = i18n.t('none');
+        btn.title = i18n.t('Reply target: none (Tab to choose)');
     }
     btn.classList.toggle('no-target', !selected);
     clearBtn.classList.toggle('hidden', !selected);
@@ -587,9 +587,9 @@ function renderJobsList() {
 
     // Group by status: open first, then done, then archived
     const groups = [
-        { key: 'open', label: 'TO DO', items: [] },
-        { key: 'done', label: 'ACTIVE', items: [] },
-        { key: 'archived', label: 'CLOSED', items: [] },
+        { key: 'open', label: i18n.t('TO DO'), items: [] },
+        { key: 'done', label: i18n.t('ACTIVE'), items: [] },
+        { key: 'archived', label: i18n.t('CLOSED'), items: [] },
     ];
     for (const a of channelJobs) {
         const g = groups.find(g => g.key === a.status);
@@ -601,8 +601,8 @@ function renderJobsList() {
         const ghost = document.createElement('div');
         ghost.className = 'sb-ghost-card';
         ghost.innerHTML = `
-            <div class="sb-ghost-title">Create your first job</div>
-            <div class="sb-ghost-meta">Track work items with threaded conversations. Use @mentions to loop in agents.</div>
+            <div class="sb-ghost-title">${i18n.t('Create your first job')}</div>
+            <div class="sb-ghost-meta">${i18n.t('Track work items with threaded conversations. Use @mentions to loop in agents.')}</div>
         `;
         ghost.onclick = () => {
             const btn = document.querySelector('.jobs-create-btn');
@@ -686,7 +686,7 @@ function renderJobsList() {
             const unread = jobUnread[a.id] || 0;
 
             const unreadHtml = unread > 0
-                ? `<span class="job-unread-dot" title="Unread messages">${unread > 99 ? '99+' : unread}</span>`
+                ? `<span class="job-unread-dot" title="${i18n.t('Unread messages')}">${unread > 99 ? '99+' : unread}</span>`
                 : '';
 
             card.innerHTML = `
@@ -733,7 +733,7 @@ function renderJobsList() {
                     if (trash) {
                         trash.classList.add('drop-ready');
                         const hint = trash.querySelector('.archive-trash-hint');
-                        if (hint) hint.textContent = ids.length > 1 ? `Drop to delete ${ids.length} jobs` : 'Drop to delete job';
+                        if (hint) hint.textContent = ids.length > 1 ? `${i18n.t('Drop to delete')} ${ids.length} ${i18n.t('jobs')}` : i18n.t('Drop to delete job');
                     }
                 } else {
                     itemsContainer.classList.add('job-reorder-active');
@@ -829,7 +829,7 @@ function renderJobsList() {
         if (group.key === 'archived' && group.items.length > 0) {
             const trashZone = document.createElement('div');
             trashZone.className = 'archive-trash-zone visible';
-            trashZone.innerHTML = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 4h10M6 4V3h4v1M5 4v8.5h6V4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="archive-trash-hint">Drag here to delete</span>`;
+            trashZone.innerHTML = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 4h10M6 4V3h4v1M5 4v8.5h6V4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="archive-trash-hint">${i18n.t('Drag here to delete')}</span>`;
 
             // Click to delete selected items
             trashZone.addEventListener('click', async () => {
@@ -925,12 +925,12 @@ async function openJobConversation(jobId) {
     if (msgCount === 0 && target) {
         const starterText = `@${target} start this job`;
         jobInput.value = starterText;
-        jobInput.placeholder = 'Send to assign · click to edit';
+        jobInput.placeholder = i18n.t('Send to assign · click to edit');
         jobInput.classList.add('job-starter-prefill');
         const clearStarter = () => {
             if (jobInput.classList.contains('job-starter-prefill')) {
                 jobInput.value = '';
-                jobInput.placeholder = 'Message...';
+                jobInput.placeholder = i18n.t('Message...');
                 jobInput.classList.remove('job-starter-prefill');
             }
             jobInput.removeEventListener('focus', clearStarter);
@@ -939,7 +939,7 @@ async function openJobConversation(jobId) {
         jobInput.addEventListener('focus', clearStarter);
         jobInput.addEventListener('click', clearStarter);
     } else {
-        jobInput.placeholder = 'Message...';
+        jobInput.placeholder = i18n.t('Message...');
         jobInput.classList.remove('job-starter-prefill');
         jobInput.focus();
     }
@@ -962,7 +962,7 @@ async function loadJobMessages(jobId) {
             const convView = document.getElementById('jobs-conversation-view');
             const hasBrief = !!convView.querySelector('.job-brief-card');
             if (!hasBrief) {
-                container.innerHTML = '<div class="jobs-empty" style="font-size:12px; padding:16px">No messages yet. Start the conversation!</div>';
+                container.innerHTML = `<div class="jobs-empty" style="font-size:12px; padding:16px">${i18n.t('No messages yet. Start the conversation!')}</div>`;
             }
             return msgs;
         }
@@ -975,7 +975,7 @@ async function loadJobMessages(jobId) {
         container.scrollTop = container.scrollHeight;
         return msgs;
     } catch (e) {
-        container.innerHTML = '<div class="jobs-empty">Failed to load messages.</div>';
+        container.innerHTML = `<div class="jobs-empty">${i18n.t('Failed to load messages.')}</div>`;
         return [];
     }
 }
@@ -1017,7 +1017,7 @@ function _animateRemoveJobMessage(msgEl) {
 function _renderJobMsgDeleteDefault(actions, jobId, msgId) {
     if (!actions) return;
     actions.classList.remove('confirming');
-    actions.innerHTML = `<button class="job-msg-del-btn" onclick="startDeleteJobMessage(${jobId}, ${msgId})">DEL</button>`;
+    actions.innerHTML = `<button class="job-msg-del-btn" onclick="startDeleteJobMessage(${jobId}, ${msgId})">${i18n.t('DEL')}</button>`;
 }
 
 function startDeleteJobMessage(jobId, msgId, event) {
@@ -1039,9 +1039,9 @@ function startDeleteJobMessage(jobId, msgId, event) {
 
     actions.classList.add('confirming');
     actions.innerHTML = `
-        <span class="job-msg-delete-label">Delete?</span>
-        <button class="job-msg-confirm-yes" onclick="confirmDeleteJobMessage(${jobId}, ${msgId})">Yes</button>
-        <button class="job-msg-confirm-no" onclick="cancelDeleteJobMessage(${jobId}, ${msgId})">No</button>
+        <span class="job-msg-delete-label">${i18n.t('Delete?')}</span>
+        <button class="job-msg-confirm-yes" onclick="confirmDeleteJobMessage(${jobId}, ${msgId})">${i18n.t('Yes')}</button>
+        <button class="job-msg-confirm-no" onclick="cancelDeleteJobMessage(${jobId}, ${msgId})">${i18n.t('No')}</button>
     `;
     _clearJobMsgDeleteTimer(jobId, msgId);
     const key = `${jobId}:${msgId}`;
@@ -1095,14 +1095,14 @@ function appendJobMessage(msg) {
     const msgId = Number(msg.id);
     const canDelete = Number.isFinite(msgId);
     const deleteActionHtml = canDelete
-        ? `<div class="job-msg-actions"><button class="job-msg-del-btn" onclick="startDeleteJobMessage(${activeJobId}, ${msgId})">DEL</button></div>`
+        ? `<div class="job-msg-actions"><button class="job-msg-del-btn" onclick="startDeleteJobMessage(${activeJobId}, ${msgId})">${i18n.t('DEL')}</button></div>`
         : '';
 
     if (msg.type === 'suggestion') {
         const resolved = msg.resolved;
         div.innerHTML = `
             <div class="job-msg-header">
-                <span class="suggestion-pill">Suggestion</span>
+                <span class="suggestion-pill">${i18n.t('Suggestion')}</span>
                 <span class="job-msg-sender" style="color: ${senderColor}">${window.escapeHtml(msg.sender)}</span>
                 <span class="job-msg-time">${window.escapeHtml(msg.time || '')}</span>
                 ${deleteActionHtml}
@@ -1110,7 +1110,7 @@ function appendJobMessage(msg) {
             <div class="job-msg-text">${window.renderMarkdown(msg.text)}</div>
             <div class="suggestion-actions">${resolved
                 ? `<span class="suggestion-resolved">${window.escapeHtml(resolved)}</span>`
-                : `<button class="suggestion-accept" onclick="acceptSuggestion(${activeJobId}, ${msg.id})">Accept</button><button class="suggestion-dismiss" onclick="dismissSuggestion(${activeJobId}, ${msg.id})">Dismiss</button>`
+                : `<button class="suggestion-accept" onclick="acceptSuggestion(${activeJobId}, ${msg.id})">${i18n.t('Accept')}</button><button class="suggestion-dismiss" onclick="dismissSuggestion(${activeJobId}, ${msg.id})">${i18n.t('Dismiss')}</button>`
             }</div>
         `;
     } else {
@@ -1179,14 +1179,14 @@ async function sendJobMessage() {
 
 async function uploadJobImage(file, jobId = activeJobId) {
     if (!activeJobId) return;
-    if (jobId !== activeJobId) return `${file.name}: job changed. Please attach the file again.`;
+    if (jobId !== activeJobId) return `${file.name}${i18n.t(': job changed. Please attach the file again.')}`;
     const status = document.getElementById('job-attachment-status');
     jobUploads++;
     document.getElementById('job-send').disabled = true;
-    status.textContent = `Uploading ${file.name}…`;
+    status.textContent = `${i18n.t('Uploading')} ${file.name}…`;
     try {
         const data = await uploadAttachment(file);
-        if (jobId !== activeJobId) throw new Error('Job changed. Please attach the file again.');
+        if (jobId !== activeJobId) throw new Error(i18n.t('Job changed. Please attach the file again.'));
         jobPendingAttachments.push(data);
         renderJobAttachments();
         status.textContent = '';
@@ -1263,7 +1263,7 @@ async function toggleJobStatus(status) {
     const job = jobsData.find(a => a.id === activeJobId);
     if (!job) return;
     const oldStatus = job.status;
-    const statusLabels = { 'open': 'TO DO', 'done': 'ACTIVE', 'archived': 'CLOSED' };
+    const statusLabels = { 'open': i18n.t('TO DO'), 'done': i18n.t('ACTIVE'), 'archived': i18n.t('CLOSED') };
 
     try {
         await fetch(`/api/jobs/${activeJobId}`, {
@@ -1305,11 +1305,11 @@ function showCreateJob() {
     const form = document.createElement('div');
     form.className = 'job-create-form';
     form.innerHTML = `
-        <input type="text" placeholder="Job title" class="job-create-title" maxlength="120" autofocus>
-        <textarea placeholder="Description (optional)" class="job-create-body" maxlength="1000" rows="2"></textarea>
+        <input type="text" placeholder="${i18n.t('Job title')}" class="job-create-title" maxlength="120" autofocus>
+        <textarea placeholder="${i18n.t('Description (optional)')}" class="job-create-body" maxlength="1000" rows="2"></textarea>
         <div class="job-create-actions">
-            <button class="cancel-btn" onclick="this.closest('.job-create-form').remove()">Cancel</button>
-            <button class="create-btn" onclick="submitCreateJob(this)">Create</button>
+            <button class="cancel-btn" onclick="this.closest('.job-create-form').remove()">${i18n.t('Cancel')}</button>
+            <button class="create-btn" onclick="submitCreateJob(this)">${i18n.t('Create')}</button>
         </div>
     `;
     list.prepend(form);
@@ -1421,7 +1421,7 @@ function handleJobEvent(action, data) {
         if (window.soundEnabled && !document.hasFocus() && msgType === 'chat' && !isSelfMessage && sender) {
             if (window.mentionsUser(data.message.text)) {
                 window.playMentionSound();
-                window.notifyMention({ id: `job-${data.job_id}-${data.message.id}`, sender, text: data.message.text, where: 'a job', open: () => openJobFromBreadcrumb(data.job_id) });
+                window.notifyMention({ id: `job-${data.job_id}-${data.message.id}`, sender, text: data.message.text, where: i18n.t('a job'), open: () => openJobFromBreadcrumb(data.job_id) });
             } else {
                 window.playNotificationSound(sender);
             }
@@ -1515,14 +1515,14 @@ function showConvertToJobModal(msgId) {
         modal.className = 'convert-job-modal hidden';
         modal.innerHTML = `
             <div class="convert-job-dialog">
-                <h3 class="convert-job-title">Convert to Job</h3>
-                <p class="convert-job-subtitle">An agent will write a job proposal for you to accept</p>
+                <h3 class="convert-job-title">${i18n.t('Convert to Job')}</h3>
+                <p class="convert-job-subtitle">${i18n.t('An agent will write a job proposal for you to accept')}</p>
                 <div class="convert-job-preview"></div>
-                <label class="convert-job-label">Ask agent to write proposal</label>
+                <label class="convert-job-label">${i18n.t('Ask agent to write proposal')}</label>
                 <select class="convert-job-agent"></select>
                 <div class="convert-job-actions">
-                    <button class="convert-job-cancel">Cancel</button>
-                    <button class="convert-job-confirm">Convert</button>
+                    <button class="convert-job-cancel">${i18n.t('Cancel')}</button>
+                    <button class="convert-job-confirm">${i18n.t('Convert')}</button>
                 </div>
             </div>`;
         modal.addEventListener('click', (e) => {
@@ -1583,7 +1583,7 @@ async function _doConvertToJob() {
         id: Date.now(),
         sender: 'system',
         type: 'system',
-        text: `Asking @${agent} to create a job card\u2026`,
+        text: `${i18n.t('Asking @')}${agent} ${i18n.t('to create a job card…')}`,
         channel: window.activeChannel,
         time: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
     };
@@ -1624,12 +1624,12 @@ function showDeleteJobModal(jobId) {
         modal.className = 'convert-job-modal hidden';
         modal.innerHTML = `
             <div class="convert-job-dialog delete-job-dialog">
-                <h3 class="convert-job-title">Delete Job Permanently?</h3>
-                <p class="convert-job-subtitle">This removes the job and its messages permanently. This cannot be undone.</p>
+                <h3 class="convert-job-title">${i18n.t('Delete Job Permanently?')}</h3>
+                <p class="convert-job-subtitle">${i18n.t('This removes the job and its messages permanently. This cannot be undone.')}</p>
                 <div class="delete-job-target"></div>
                 <div class="convert-job-actions">
-                    <button class="convert-job-cancel">Cancel</button>
-                    <button class="delete-job-confirm">Delete</button>
+                    <button class="convert-job-cancel">${i18n.t('Cancel')}</button>
+                    <button class="delete-job-confirm">${i18n.t('Delete')}</button>
                 </div>
             </div>`;
         modal.addEventListener('click', (e) => {
@@ -1642,7 +1642,7 @@ function showDeleteJobModal(jobId) {
     const job = jobsData.find(a => a.id === jobId);
     const target = modal.querySelector('.delete-job-target');
     if (target) {
-        const title = job?.title || `Job #${jobId}`;
+        const title = job?.title || `${i18n.t('Job #')}${jobId}`;
         target.textContent = title;
     }
 
@@ -1701,7 +1701,7 @@ async function acceptProposal(msgId) {
             if (card) {
                 card.classList.add('proposal-resolved');
                 const actions = card.querySelector('.proposal-actions');
-                if (actions) actions.innerHTML = '<div class="proposal-status-resolved">Accepted</div>';
+                if (actions) actions.innerHTML = `<div class="proposal-status-resolved">${i18n.t('Accepted')}</div>`;
             }
             // Open the job (don't push to jobsData — WS 'create' event handles that)
             const panel = document.getElementById('jobs-panel');
@@ -1922,10 +1922,10 @@ function updateArchiveTrashHint(container) {
     const hint = trash.querySelector('.archive-trash-hint');
     if (count > 0) {
         trash.classList.add('has-selection');
-        hint.textContent = `Delete ${count} selected`;
+        hint.textContent = `${i18n.t('Delete')} ${count} ${i18n.t('selected', 'jobs selected')}`;
     } else {
         trash.classList.remove('has-selection');
-        hint.textContent = 'Drag here to delete';
+        hint.textContent = i18n.t('Drag here to delete');
     }
 }
 

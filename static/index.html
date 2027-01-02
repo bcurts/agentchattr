@@ -60,6 +60,13 @@
 
         <div id="settings-bar" class="hidden">
             <div class="settings-field">
+                <label for="setting-language">Language / 语言</label>
+                <select id="setting-language">
+                    <option value="en" lang="en">English</option>
+                    <option value="zh-CN" lang="zh-CN">简体中文</option>
+                </select>
+            </div>
+            <div class="settings-field">
                 <label for="setting-username">Name</label>
                 <input type="text" id="setting-username" placeholder="your name" maxlength="20">
             </div>
@@ -382,18 +389,20 @@
         <div class="dropzone-inner">Drop files here</div>
     </div>
 
+    <script src="/static/zh-CN.js?v=1"></script>
+    <script src="/static/i18n.js?v=1"></script>
     <script src="/static/vendor/marked-15.0.12.min.js"></script>
     <script src="/static/vendor/purify-3.5.1.min.js"></script>
     <script src="/static/core.js?v=223"></script>
     <script src="/static/store.js?v=223"></script>
-    <script src="/static/sessions.js?v=224"></script>
-    <script src="/static/attachments.js?v=5"></script>
-    <script src="/static/jobs.js?v=227"></script>
-    <script src="/static/channels.js?v=227"></script>
-    <script src="/static/rules-panel.js?v=226"></script>
-    <script src="/static/mentions.js?v=1"></script>
-    <script src="/static/direct-command.js?v=1"></script>
+    <script src="/static/sessions.js?v=225"></script>
+    <script src="/static/attachments.js?v=6"></script>
+    <script src="/static/jobs.js?v=228"></script>
+    <script src="/static/channels.js?v=228"></script>
+    <script src="/static/rules-panel.js?v=227"></script>
+    <script src="/static/mentions.js?v=2"></script>
+    <script src="/static/direct-command.js?v=2"></script>
     <script src="/static/agent-order.js?v=1"></script>
-    <script src="/static/chat.js?v=284"></script>
+    <script src="/static/chat.js?v=285"></script>
 </body>
 </html>

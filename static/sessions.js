@@ -32,7 +32,7 @@ function _renderSessionDraftResolvedCard(label, detail = '') {
     return `
         <div class="proposal-card session-proposal-card proposal-resolved">
             <div class="proposal-header">
-                <span class="proposal-pill">Session Proposal</span>
+                <span class="proposal-pill">${i18n.t('Session Proposal')}</span>
             </div>
             <div class="proposal-title">${window.escapeHtml(label)}</div>
             ${detail ? `<div class="proposal-body session-proposal-desc">${window.escapeHtml(detail)}</div>` : ''}
@@ -48,7 +48,7 @@ window._messageRenderers['session_start'] = function (el, msg) {
 window._messageRenderers['session_end'] = function (el, msg) {
     el.classList.add('system-msg', 'session-banner', 'session-banner-end');
     const outputId = msg.metadata?.output_message_id;
-    const jumpLink = outputId ? ` <span class="session-output-link" onclick="scrollToSessionOutput(${Number(outputId)})">View output</span>` : '';
+    const jumpLink = outputId ? ` <span class="session-output-link" onclick="scrollToSessionOutput(${Number(outputId)})">${i18n.t('View output')}</span>` : '';
     el.innerHTML = `<span class="session-banner-icon">&#9632;</span> <strong>${window.escapeHtml(msg.text)}</strong>${jumpLink}`;
 };
 
@@ -77,22 +77,22 @@ window._messageRenderers['session_draft'] = function (el, msg) {
 
     if (isSuperseded) {
         el.classList.add('session-draft-superseded');
-        el.innerHTML = _renderSessionDraftResolvedCard('Superseded draft', `Replaced by revision ${revision}.`);
+        el.innerHTML = _renderSessionDraftResolvedCard(i18n.t('Superseded draft'), `${i18n.t('Replaced by revision')} ${revision}.`);
     } else if (!valid) {
         el.classList.add('session-draft-invalid');
         const errorList = errors.map(e => `<li>${window.escapeHtml(e)}</li>`).join('');
         el.innerHTML = `
             <div class="proposal-card session-proposal-card session-proposal-invalid">
                 <div class="proposal-header">
-                    <span class="proposal-pill">Session Proposal</span>
+                    <span class="proposal-pill">${i18n.t('Session Proposal')}</span>
                     <span class="proposal-author" style="color: ${proposedByColor}">${window.escapeHtml(proposedBy)}</span>
                 </div>
-                <div class="proposal-title">Invalid session draft</div>
-                <div class="proposal-body session-proposal-desc">This draft needs changes before it can be run or saved.</div>
+                <div class="proposal-title">${i18n.t('Invalid session draft')}</div>
+                <div class="proposal-body session-proposal-desc">${i18n.t('This draft needs changes before it can be run or saved.')}</div>
                 <ul class="session-draft-errors">${errorList}</ul>
                 <div class="proposal-actions">
-                    <button class="proposal-request-changes" onclick="requestDraftChanges(${window.jsArg(draftId)}, ${window.jsArg(proposedBy)}, ${msg.id})">Request Changes</button>
-                    <button class="proposal-dismiss" onclick="dismissDraft(${msg.id})">Dismiss</button>
+                    <button class="proposal-request-changes" onclick="requestDraftChanges(${window.jsArg(draftId)}, ${window.jsArg(proposedBy)}, ${msg.id})">${i18n.t('Request Changes')}</button>
+                    <button class="proposal-dismiss" onclick="dismissDraft(${msg.id})">${i18n.t('Dismiss')}</button>
                 </div>
             </div>`;
     } else {
@@ -113,13 +113,13 @@ window._messageRenderers['session_draft'] = function (el, msg) {
                 </div>
             </div>`;
         }).join('');
-        const metaLabel = revision > 1 ? `rev ${revision}` : '';
+        const metaLabel = revision > 1 ? `${i18n.t('rev')} ${revision}` : '';
         el.dataset.draftTemplate = JSON.stringify(tmpl);
         el.dataset.draftMsgId = msg.id;
         el.innerHTML = `
             <div class="proposal-card session-proposal-card">
                 <div class="proposal-header">
-                    <span class="proposal-pill">Session Proposal</span>
+                    <span class="proposal-pill">${i18n.t('Session Proposal')}</span>
                     <span class="proposal-author" style="color: ${proposedByColor}">${window.escapeHtml(proposedBy)}</span>
                     ${metaLabel ? `<span class="session-draft-meta">${metaLabel}</span>` : ''}
                 </div>
@@ -129,10 +129,10 @@ window._messageRenderers['session_draft'] = function (el, msg) {
                     ${phasesDetailHtml}
                 </div>
                 <div class="proposal-actions">
-                    <button class="proposal-accept" onclick="runDraft(${msg.id})">Run</button>
-                    <button class="proposal-request-changes session-draft-btn-save" onclick="saveDraft(${msg.id}, this)">Save Template</button>
-                    <button class="proposal-request-changes" onclick="requestDraftChanges(${window.jsArg(draftId)}, ${window.jsArg(proposedBy)}, ${msg.id})">Request Changes</button>
-                    <button class="proposal-dismiss" onclick="dismissDraft(${msg.id})">Dismiss</button>
+                    <button class="proposal-accept" onclick="runDraft(${msg.id})">${i18n.t('Run')}</button>
+                    <button class="proposal-request-changes session-draft-btn-save" onclick="saveDraft(${msg.id}, this)">${i18n.t('Save Template')}</button>
+                    <button class="proposal-request-changes" onclick="requestDraftChanges(${window.jsArg(draftId)}, ${window.jsArg(proposedBy)}, ${msg.id})">${i18n.t('Request Changes')}</button>
+                    <button class="proposal-dismiss" onclick="dismissDraft(${msg.id})">${i18n.t('Dismiss')}</button>
                 </div>
             </div>`;
         // Supersede older revisions of the same draft
@@ -244,7 +244,7 @@ function updateSessionBar() {
         const target = otherSessions[0];
         const extraCount = otherSessions.length - 1;
         const targetChannel = target.channel || 'general';
-        const targetName = target.template_name || target.template_id || 'Session';
+        const targetName = builtInLabel(target, target.template_name) || target.template_id || i18n.t('Session');
         const channelListText = otherSessions.map(session => `#${session.channel || 'general'}`).join(', ');
 
         sessionIndicatorTargetChannel = targetChannel;
@@ -252,16 +252,16 @@ function updateSessionBar() {
         bar.classList.remove('hidden');
         bar.classList.add('session-elsewhere');
         templateEl.textContent = otherSessions.length === 1
-            ? `Session active in #${targetChannel}`
-            : `${otherSessions.length} sessions active elsewhere`;
+            ? `${i18n.t('Session active in #')}${targetChannel}`
+            : `${otherSessions.length} ${i18n.t('sessions active elsewhere')}`;
         phaseEl.textContent = otherSessions.length === 1
             ? targetName
             : channelListText;
         waitingEl.style.display = 'none';
         if (jumpBtn) {
             jumpBtn.textContent = extraCount > 0
-                ? `Go to #${targetChannel} (+${extraCount})`
-                : `Go to #${targetChannel}`;
+                ? `${i18n.t('Go to #')}${targetChannel} (+${extraCount})`
+                : `${i18n.t('Go to #')}${targetChannel}`;
             jumpBtn.classList.remove('hidden');
             jumpBtn.style.display = '';
         }
@@ -273,8 +273,8 @@ function updateSessionBar() {
     bar.classList.remove('session-elsewhere');
     sessionIndicatorTargetChannel = null;
     const s = activeSession;
-    const templateName = s.template_name || s.template_id || '?';
-    const phaseName = s.phase_name || `Phase ${(s.current_phase || 0) + 1}`;
+    const templateName = builtInLabel(s, s.template_name) || s.template_id || '?';
+    const phaseName = builtInLabel(s, s.phase_name) || `${i18n.t('Phase')} ${(s.current_phase || 0) + 1}`;
     const totalPhases = s.total_phases || '?';
     const phaseNum = (s.current_phase || 0) + 1;
 
@@ -288,13 +288,13 @@ function updateSessionBar() {
 
     const waitingAgent = s.current_agent || s.waiting_on;
     if (s.state !== 'paused' && s.choice_message_id != null) {
-        waitingEl.textContent = 'Waiting for your choice';
+        waitingEl.textContent = i18n.t('Waiting for your choice');
         waitingEl.style.display = '';
     } else if (s.state === 'waiting' && waitingAgent) {
-        waitingEl.textContent = `Waiting for ${waitingAgent}`;
+        waitingEl.textContent = `${i18n.t('Waiting for')} ${waitingAgent}`;
         waitingEl.style.display = '';
     } else if (s.state === 'paused') {
-        waitingEl.textContent = 'Paused';
+        waitingEl.textContent = i18n.t('Paused');
         waitingEl.style.display = '';
     } else {
         waitingEl.style.display = 'none';
@@ -338,6 +338,11 @@ function syncSessionCastRole(selectEl) {
     });
 }
 
+function builtInLabel(template, text) {
+    return template && !template.is_custom && ['planning', 'design-critique', 'code-review', 'debate'].includes(template.template_id || template.id)
+        ? i18n.t(text) : text;
+}
+
 function buildSessionCastEditor(tmpl, cast, assignees) {
     const phases = tmpl.phases || [];
     if (!phases.length) {
@@ -347,7 +352,7 @@ function buildSessionCastEditor(tmpl, cast, assignees) {
                 `<option value="${window.escapeHtml(a)}" ${a === assigned ? 'selected' : ''}>${window.escapeHtml(a)}</option>`
             ).join('');
             return `<div class="session-cast-row">
-                <span class="session-cast-role">${window.escapeHtml(role)}</span>
+                <span class="session-cast-role">${window.escapeHtml(builtInLabel(tmpl, role))}</span>
                 <select class="session-cast-select" data-role="${window.escapeHtml(role)}" onchange="syncSessionCastRole(this)">${options}</select>
             </div>`;
         }).join('');
@@ -360,7 +365,7 @@ function buildSessionCastEditor(tmpl, cast, assignees) {
                 `<option value="${window.escapeHtml(a)}" ${a === assigned ? 'selected' : ''}>${window.escapeHtml(a)}</option>`
             ).join('');
             return `<div class="session-cast-row">
-                <span class="session-cast-role">${window.escapeHtml(role)}</span>
+                <span class="session-cast-role">${window.escapeHtml(builtInLabel(tmpl, role))}</span>
                 <select class="session-cast-select" data-role="${window.escapeHtml(role)}" onchange="syncSessionCastRole(this)">${options}</select>
             </div>`;
         }).join('');
@@ -368,7 +373,7 @@ function buildSessionCastEditor(tmpl, cast, assignees) {
         return `<div class="session-cast-phase">
             <div class="session-cast-phase-head">
                 <span class="session-cast-phase-num">${idx + 1}.</span>
-                <span class="session-cast-phase-name">${window.escapeHtml(phase.name || `Phase ${idx + 1}`)}</span>
+                <span class="session-cast-phase-name">${window.escapeHtml(builtInLabel(tmpl, phase.name) || `${i18n.t('Phase')} ${idx + 1}`)}</span>
             </div>
             <div class="session-cast-phase-list">${participantRows}</div>
         </div>`;
@@ -389,11 +394,11 @@ function showSessionLauncher() {
     modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
 
     let templateOptions = sessionTemplates.map(t =>
-        `<div class="session-tmpl-card" onclick="showCastPreview(${window.jsArg(t.id)})" title="${window.escapeHtml(t.description || '')}">
-            ${t.is_custom ? `<span class="session-tmpl-delete-wrap"><button class="session-tmpl-delete" onclick="toggleDeleteSessionTemplateConfirm(this, ${window.jsArg(t.id)}, event)" title="Delete custom template">Delete</button></span>` : ''}
-            <div class="session-tmpl-name">${window.escapeHtml(t.name)}</div>
-            <div class="session-tmpl-desc">${window.escapeHtml(t.description || '')}</div>
-            <div class="session-tmpl-roles">${(t.roles || []).map(r => `<span class="session-role-pill">${window.escapeHtml(r)}</span>`).join(' ')}</div>
+        `<div class="session-tmpl-card" onclick="showCastPreview(${window.jsArg(t.id)})" title="${window.escapeHtml(builtInLabel(t, t.description || ''))}">
+            ${t.is_custom ? `<span class="session-tmpl-delete-wrap"><button class="session-tmpl-delete" onclick="toggleDeleteSessionTemplateConfirm(this, ${window.jsArg(t.id)}, event)" title="${i18n.t('Delete custom template')}">${i18n.t('Delete')}</button></span>` : ''}
+            <div class="session-tmpl-name">${window.escapeHtml(builtInLabel(t, t.name))}</div>
+            <div class="session-tmpl-desc">${window.escapeHtml(builtInLabel(t, t.description || ''))}</div>
+            <div class="session-tmpl-roles">${(t.roles || []).map(r => `<span class="session-role-pill">${window.escapeHtml(builtInLabel(t, r))}</span>`).join(' ')}</div>
         </div>`
     ).join('');
 
@@ -404,23 +409,23 @@ function showSessionLauncher() {
     ).join('');
     const designCard = `
         <div class="session-tmpl-card session-design-card">
-            <div class="session-tmpl-name">+ Design a session</div>
-            <div class="session-tmpl-desc">Ask an agent to draft a custom session template</div>
+            <div class="session-tmpl-name">${i18n.t('+ Design a session')}</div>
+            <div class="session-tmpl-desc">${i18n.t('Ask an agent to draft a custom session template')}</div>
             <div class="session-design-row">
                 <select id="session-design-agent" class="session-design-select">${agentOptions}</select>
-                <input id="session-design-desc" type="text" class="session-design-input" placeholder="Describe the session you want..." />
-                <button class="session-draft-btn run" onclick="sendDesignRequest()">Ask</button>
+                <input id="session-design-desc" type="text" class="session-design-input" placeholder="${i18n.t('Describe the session you want...')}" />
+                <button class="session-draft-btn run" onclick="sendDesignRequest()">${i18n.t('Ask')}</button>
             </div>
         </div>`;
 
     modal.innerHTML = `
         <div class="session-launcher-dialog">
             <div class="session-launcher-header">
-                <span>Start a Session</span>
+                <span>${i18n.t('Start a Session')}</span>
                 <button onclick="this.closest('.session-launcher-overlay').remove()">&times;</button>
             </div>
             <div class="session-launcher-goal">
-                <input id="session-goal-input" type="text" placeholder="Goal (optional) -- what should this session achieve?" />
+                <input id="session-goal-input" type="text" placeholder="${i18n.t('Goal (optional) -- what should this session achieve?')}" />
             </div>
             <div id="session-step-templates">
                 <div class="session-launcher-templates">${templateOptions}${designCard}</div>
@@ -444,9 +449,9 @@ async function sendDesignRequest() {
             headers: { 'Content-Type': 'application/json', 'X-Session-Token': window.SESSION_TOKEN },
             body: JSON.stringify({ agent: agent, description: desc, channel: window.activeChannel, sender: window.username }),
         });
-        if (!res.ok) alert('Failed to send design request (HTTP ' + res.status + ')');
+        if (!res.ok) alert(i18n.t('Failed to send design request') + ' (HTTP ' + res.status + ')');
     } catch (e) {
-        alert('Error: ' + e.message);
+        alert(i18n.t('Error:') + ' ' + e.message);
     }
 }
 
@@ -472,10 +477,10 @@ function showCastPreview(templateId) {
     castStep.innerHTML = `
         <div class="session-cast-header">
             <button class="session-back-btn" onclick="sessionCastBack()">&larr;</button>
-            <span>${window.escapeHtml(tmpl.name)} -- Cast</span>
+            <span>${window.escapeHtml(builtInLabel(tmpl, tmpl.name))} ${i18n.t('-- Cast')}</span>
         </div>
         <div class="session-cast-list">${roleRows}</div>
-        <button class="session-start-btn" onclick="launchSessionWithCast(${window.jsArg(templateId)})">Start Session</button>
+        <button class="session-start-btn" onclick="launchSessionWithCast(${window.jsArg(templateId)})">${i18n.t('Start Session')}</button>
     `;
 }
 
@@ -513,10 +518,10 @@ async function launchSessionWithCast(templateId) {
         });
         if (!res.ok) {
             const data = await res.json();
-            alert(data.error || 'Failed to start session');
+            alert(data.error || i18n.t('Failed to start session'));
         }
     } catch (e) {
-        alert('Error starting session: ' + e.message);
+        alert(i18n.t('Error starting session:') + ' ' + e.message);
     }
 }
 
@@ -529,7 +534,7 @@ function clearEndSessionConfirm() {
     const confirm = document.getElementById('session-end-confirm');
     if (confirm) confirm.remove();
     if (btn) {
-        btn.textContent = 'End Session';
+        btn.textContent = i18n.t('End Session');
         btn.classList.remove('confirming');
     }
 }
@@ -544,17 +549,17 @@ function toggleEndSessionConfirm(event) {
         return;
     }
 
-    btn.textContent = 'End Session?';
+    btn.textContent = i18n.t('End Session?');
     btn.classList.add('confirming');
 
     const confirmWrap = document.createElement('span');
     confirmWrap.id = 'session-end-confirm';
     confirmWrap.className = 'session-inline-confirm';
     confirmWrap.innerHTML = `
-        <button class="session-inline-confirm-yes ch-confirm-yes" title="Confirm end session">
+        <button class="session-inline-confirm-yes ch-confirm-yes" title="${i18n.t('Confirm end session')}">
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3.5 3.5 6.5-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
-        <button class="session-inline-confirm-no ch-confirm-no" title="Cancel">
+        <button class="session-inline-confirm-no ch-confirm-no" title="${i18n.t('Cancel')}">
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         </button>
     `;
@@ -580,10 +585,10 @@ async function endActiveSession() {
         });
         if (!res.ok) {
             const data = await res.json();
-            alert(data.error || 'Failed to end session');
+            alert(data.error || i18n.t('Failed to end session'));
         }
     } catch (e) {
-        alert('Error ending session: ' + e.message);
+        alert(i18n.t('Error ending session:') + ' ' + e.message);
     } finally {
         clearEndSessionConfirm();
     }
@@ -612,8 +617,8 @@ function _supersedePreviousDrafts(draftId, currentRevision) {
             if (!card.classList.contains('session-draft-superseded')) {
                 card.classList.add('session-draft-superseded');
                 card.innerHTML = _renderSessionDraftResolvedCard(
-                    `Superseded (rev ${card.dataset.draftRevision})`,
-                    'A newer revision is now the active draft.'
+                    `${i18n.t('Superseded (rev')} ${card.dataset.draftRevision})`,
+                    i18n.t('A newer revision is now the active draft.')
                 );
             }
         }
@@ -647,15 +652,15 @@ function showDraftCastPreview(tmpl, draftMsgId) {
     modal.innerHTML = `
         <div class="session-launcher-dialog">
             <div class="session-launcher-header">
-                <span>${window.escapeHtml(tmpl.name || '?')} -- Cast</span>
+                <span>${window.escapeHtml(tmpl.name || '?')} ${i18n.t('-- Cast')}</span>
                 <button onclick="this.closest('.session-launcher-overlay').remove()">&times;</button>
             </div>
             <div class="session-launcher-goal">
-                <input id="session-goal-input" type="text" placeholder="Goal (optional)" />
+                <input id="session-goal-input" type="text" placeholder="${i18n.t('Goal (optional)')}" />
             </div>
             <div id="session-step-cast">
                 <div class="session-cast-list">${roleRows}</div>
-                <button class="session-start-btn" onclick="launchDraftSession(${draftMsgId})">Start Session</button>
+                <button class="session-start-btn" onclick="launchDraftSession(${draftMsgId})">${i18n.t('Start Session')}</button>
             </div>
         </div>
     `;
@@ -688,10 +693,10 @@ async function launchDraftSession(draftMsgId) {
         });
         if (!res.ok) {
             const data = await res.json();
-            alert(data.error || 'Failed to start session from draft');
+            alert(data.error || i18n.t('Failed to start session from draft'));
         }
     } catch (e) {
-        alert('Error: ' + e.message);
+        alert(i18n.t('Error:') + ' ' + e.message);
     }
 }
 
@@ -704,17 +709,17 @@ async function saveDraft(msgId, btn) {
         });
         if (res.ok) {
             if (btn) {
-                btn.textContent = 'Saved';
+                btn.textContent = i18n.t('Saved');
                 btn.disabled = true;
                 btn.classList.add('saved');
             }
             fetchSessionTemplates();
         } else {
             const data = await res.json();
-            alert(data.error || 'Failed to save template');
+            alert(data.error || i18n.t('Failed to save template'));
         }
     } catch (e) {
-        alert('Error: ' + e.message);
+        alert(i18n.t('Error:') + ' ' + e.message);
     }
 }
 
@@ -722,7 +727,7 @@ function clearSessionTemplateDeleteConfirms() {
     document.querySelectorAll('.session-tmpl-delete-confirm').forEach(el => el.remove());
     document.querySelectorAll('.session-tmpl-delete.confirming').forEach(btn => {
         btn.classList.remove('confirming');
-        btn.textContent = 'Delete';
+        btn.textContent = i18n.t('Delete');
     });
 }
 
@@ -737,15 +742,15 @@ function toggleDeleteSessionTemplateConfirm(btn, templateId, event) {
 
     clearSessionTemplateDeleteConfirms();
     btn.classList.add('confirming');
-    btn.textContent = 'Delete?';
+    btn.textContent = i18n.t('Delete?');
 
     const confirmWrap = document.createElement('span');
     confirmWrap.className = 'session-tmpl-delete-confirm';
     confirmWrap.innerHTML = `
-        <button class="session-inline-confirm-yes ch-confirm-yes" title="Confirm delete">
+        <button class="session-inline-confirm-yes ch-confirm-yes" title="${i18n.t('Confirm delete')}">
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3.5 3.5 6.5-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
-        <button class="session-inline-confirm-no ch-confirm-no" title="Cancel">
+        <button class="session-inline-confirm-no ch-confirm-no" title="${i18n.t('Cancel')}">
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         </button>
     `;
@@ -772,10 +777,10 @@ async function deleteSessionTemplate(templateId) {
             showSessionLauncher();
         } else {
             const data = await res.json();
-            alert(data.error || 'Failed to delete template');
+            alert(data.error || i18n.t('Failed to delete template'));
         }
     } catch (e) {
-        alert('Error: ' + e.message);
+        alert(i18n.t('Error:') + ' ' + e.message);
     } finally {
         clearSessionTemplateDeleteConfirms();
     }
@@ -800,10 +805,10 @@ function requestDraftChanges(draftId, proposedBy, msgId) {
     const inputRow = document.createElement('div');
     inputRow.className = 'draft-changes-input';
     inputRow.innerHTML = `
-        <textarea class="draft-changes-textarea" rows="2" placeholder="What changes do you want?"></textarea>
+        <textarea class="draft-changes-textarea" rows="2" placeholder="${i18n.t('What changes do you want?')}"></textarea>
         <div class="draft-changes-btns">
-            <button class="session-draft-btn run" onclick="submitDraftChanges(${window.jsArg(draftId)}, ${window.jsArg(proposedBy)}, ${msgId})">Send</button>
-            <button class="session-draft-btn dismiss" onclick="dismissDraftChanges(this)">Cancel</button>
+            <button class="session-draft-btn run" onclick="submitDraftChanges(${window.jsArg(draftId)}, ${window.jsArg(proposedBy)}, ${msgId})">${i18n.t('Send')}</button>
+            <button class="session-draft-btn dismiss" onclick="dismissDraftChanges(this)">${i18n.t('Cancel')}</button>
         </div>
     `;
     actions.after(inputRow);
@@ -836,7 +841,7 @@ function submitDraftChanges(draftId, proposedBy, msgId) {
             channel: window.activeChannel,
         }));
     } else {
-        alert('Connection lost. Reconnect and try again.');
+        alert(i18n.t('Connection lost. Reconnect and try again.'));
         return;
     }
     if (inputRow) inputRow.remove();
@@ -847,10 +852,10 @@ function dismissDraft(msgId) {
         method: 'POST',
         headers: { 'X-Session-Token': window.SESSION_TOKEN },
     }).then((res) => {
-        if (!res.ok) alert('Failed to dismiss session proposal (HTTP ' + res.status + ')');
+        if (!res.ok) alert(i18n.t('Failed to dismiss session proposal') + ' (HTTP ' + res.status + ')');
     }).catch((e) => {
         console.error('Failed to demote session draft:', e);
-        alert('Failed to dismiss session proposal');
+        alert(i18n.t('Failed to dismiss session proposal'));
     });
 }
 
