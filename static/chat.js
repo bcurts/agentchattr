@@ -134,14 +134,14 @@ Object.defineProperty(window, '_lastMentionedAgent', {
 
 // --- Notification sounds ---
 const SOUND_OPTIONS = [
-    { value: 'soft-chime', label: 'Soft Chime' },
-    { value: 'bright-ping', label: 'Bright Ping' },
-    { value: 'gentle-pop', label: 'Gentle Pop' },
-    { value: 'alert-tone', label: 'Alert Tone' },
-    { value: 'pluck', label: 'Pluck' },
-    { value: 'click', label: 'Click' },
-    { value: 'warm-bell', label: 'Warm Bell' },
-    { value: 'none', label: 'None' },
+    { value: 'soft-chime', label: i18n.t('Soft Chime') },
+    { value: 'bright-ping', label: i18n.t('Bright Ping') },
+    { value: 'gentle-pop', label: i18n.t('Gentle Pop') },
+    { value: 'alert-tone', label: i18n.t('Alert Tone') },
+    { value: 'pluck', label: i18n.t('Pluck') },
+    { value: 'click', label: i18n.t('Click') },
+    { value: 'warm-bell', label: i18n.t('Warm Bell') },
+    { value: 'none', label: i18n.t('None') },
 ];
 const DEFAULT_SOUND = 'soft-chime';
 const CROSS_CHANNEL_SOUND = 'pluck';
@@ -190,9 +190,9 @@ function buildSoundSettings() {
         row.className = 'sound-row';
         const label = document.createElement('span');
         label.className = 'sound-label';
-        label.textContent = name === 'default' ? 'Default sound'
-            : name === '@me' ? 'Mentions of you'
-            : name === 'cross-channel' ? 'Background alerts'
+        label.textContent = name === 'default' ? i18n.t('Default sound')
+            : name === '@me' ? i18n.t('Mentions of you')
+            : name === 'cross-channel' ? i18n.t('Background alerts')
             : (agentConfig[name]?.label || name);
         const select = document.createElement('select');
         select.className = 'sound-select';
@@ -210,7 +210,7 @@ function buildSoundSettings() {
         if (!['default', '@me', 'cross-channel'].includes(name)) {
             const o = document.createElement('option');
             o.value = '';
-            o.textContent = 'Use default';
+            o.textContent = i18n.t('Use default');
             if (!soundPrefs[name]) o.selected = true;
             select.insertBefore(o, select.firstChild);
         }
@@ -283,9 +283,9 @@ async function checkForUpdate() {
             return;
         }
 
-        const label = data.state === 'upstream_update' ? 'Upstream update available' : 'Update available';
+        const label = data.state === 'upstream_update' ? i18n.t('Upstream update available') : i18n.t('Update available');
         pill.href = data.url || 'https://github.com/bcurts/agentchattr/releases';
-        pill.innerHTML = `<span>${label}</span><button class="update-dismiss" onclick="dismissUpdate(event, ${jsArg(data.latest)})" title="Dismiss">&times;</button>`;
+        pill.innerHTML = `<span>${label}</span><button class="update-dismiss" onclick="dismissUpdate(event, ${jsArg(data.latest)})" title="${i18n.t('Dismiss')}">&times;</button>`;
         pill.classList.remove('hidden');
     } catch {
         // Silent fail -- version check should never block the UI
@@ -428,12 +428,12 @@ async function detectPlatform() {
 function linkifyPaths(html) {
     // Windows paths: E:\foo\bar or E:/foo/bar
     html = html.replace(/(?<!["=\/])([A-Z]):[\\\/][\w\-.\\ \/]+/g, (match) => {
-        return `<a class="file-link" href="#" data-path="${match}" title="Open in file manager">${match}</a>`;
+        return `<a class="file-link" href="#" data-path="${match}" title="${i18n.t('Open in file manager')}">${match}</a>`;
     });
     // Unix paths: /Users/..., /home/..., /tmp/..., /opt/..., /var/..., /etc/...
     if (serverPlatform !== 'win32') {
         html = html.replace(/(?<!["=\w])(\/(?:Users|home|tmp|opt|var|etc|usr)\/[\w\-.\/ ]+)/g, (match) => {
-            return `<a class="file-link" href="#" data-path="${match}" title="Open in file manager">${match}</a>`;
+            return `<a class="file-link" href="#" data-path="${match}" title="${i18n.t('Open in file manager')}">${match}</a>`;
         });
     }
     return html;
@@ -454,7 +454,7 @@ async function openPath(path) {
             body: JSON.stringify({ path: path }),
         });
     } catch (err) {
-        console.error('Failed to open path:', err);
+        console.error(i18n.t('Failed to open path:'), err);
     }
 }
 
@@ -464,17 +464,17 @@ function addCodeCopyButtons(container) {
         if (pre.querySelector('.code-copy-btn')) continue;
         const btn = document.createElement('button');
         btn.className = 'code-copy-btn';
-        btn.textContent = 'copy';
+        btn.textContent = i18n.t('copy');
         btn.onclick = async (e) => {
             e.stopPropagation();
             const code = pre.querySelector('code')?.textContent || pre.textContent;
             try {
                 await navigator.clipboard.writeText(code);
-                btn.textContent = 'copied!';
-                setTimeout(() => { btn.textContent = 'copy'; }, 1500);
+                btn.textContent = i18n.t('copied!');
+                setTimeout(() => { btn.textContent = i18n.t('copy'); }, 1500);
             } catch (err) {
-                btn.textContent = 'failed';
-                setTimeout(() => { btn.textContent = 'copy'; }, 1500);
+                btn.textContent = i18n.t('failed');
+                setTimeout(() => { btn.textContent = i18n.t('copy'); }, 1500);
             }
         };
         pre.style.position = 'relative';
@@ -708,7 +708,7 @@ function handleServerEvent(event) {
                 const choicesEl = existing.querySelector('.decision-choices');
                 const meta = updated.metadata || {};
                 if (choicesEl && meta.resolved) {
-                    choicesEl.innerHTML = `<div class="decision-resolved">You chose: <strong>${escapeHtml(meta.chosen || '')}</strong></div>`;
+                    choicesEl.innerHTML = `<div class="decision-resolved">${i18n.t('You chose:')} <strong>${escapeHtml(meta.chosen || '')}</strong></div>`;
                 }
             }
         }
@@ -1012,10 +1012,10 @@ function formatDateDivider(dateStr) {
     const yesterday = new Date(today);
     yesterday.setDate(yesterday.getDate() - 1);
 
-    if (date.toDateString() === today.toDateString()) return 'Today';
-    if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
+    if (date.toDateString() === today.toDateString()) return i18n.t('Today');
+    if (date.toDateString() === yesterday.toDateString()) return i18n.t('Yesterday');
 
-    return date.toLocaleDateString('en-GB', {
+    return date.toLocaleDateString(i18n.locale === 'zh-CN' ? 'zh-CN' : 'en-GB', {
         weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
     });
 }
@@ -1122,11 +1122,11 @@ function appendMessage(msg, options = {}) {
     if (msg.type === 'join' || msg.type === 'leave') {
         el.classList.add('join-msg');
         const color = getColor(msg.sender);
-        el.innerHTML = `<span class="join-dot" style="background: ${color}"></span><span class="join-text"><strong style="color: ${color}">${escapeHtml(msg.sender)}</strong> ${msg.type === 'join' ? 'joined' : 'left'}</span>`;
+        el.innerHTML = `<span class="join-dot" style="background: ${color}"></span><span class="join-text"><strong style="color: ${color}">${escapeHtml(msg.sender)}</strong> ${msg.type === 'join' ? i18n.t('joined') : i18n.t('left')}</span>`;
     } else if (msg.type === 'summary') {
         el.classList.add('summary-msg');
         const color = getColor(msg.sender);
-        el.innerHTML = `<div class="summary-card"><span class="summary-pill">Summary</span><span class="summary-author" style="color: ${color}">${escapeHtml(msg.sender)}</span><div class="summary-text">${escapeHtml(msg.text)}</div></div>`;
+        el.innerHTML = `<div class="summary-card"><span class="summary-pill">${i18n.t('Summary')}</span><span class="summary-author" style="color: ${color}">${escapeHtml(msg.sender)}</span><div class="summary-text">${escapeHtml(msg.text)}</div></div>`;
     } else if (msg.type === 'job_proposal') {
         el.classList.add('proposal-msg');
         const meta = msg.metadata || {};
@@ -1141,22 +1141,22 @@ function appendMessage(msg, options = {}) {
         el.innerHTML = `
             <div class="proposal-card ${isPending ? '' : 'proposal-resolved'}">
                 <div class="proposal-header">
-                    <span class="proposal-pill">Job Proposal</span>
+                    <span class="proposal-pill">${i18n.t('Job Proposal')}</span>
                     <span class="proposal-author" style="color: ${color}">${escapeHtml(msg.sender)}</span>
                 </div>
                 <div class="proposal-title">${title}</div>
                 ${body ? `<div class="proposal-body">${body}</div>` : ''}
                 ${isPending ? `
                     <div class="proposal-actions">
-                        <button class="proposal-accept" onclick="acceptProposal(${msg.id})">Accept</button>
-                        <button class="proposal-request-changes" onclick="requestChangesProposal(${msg.id})">Request Changes</button>
-                        <button class="proposal-dismiss" onclick="dismissProposal(${msg.id})">Dismiss</button>
+                        <button class="proposal-accept" onclick="acceptProposal(${msg.id})">${i18n.t('Accept')}</button>
+                        <button class="proposal-request-changes" onclick="requestChangesProposal(${msg.id})">${i18n.t('Request Changes')}</button>
+                        <button class="proposal-dismiss" onclick="dismissProposal(${msg.id})">${i18n.t('Dismiss')}</button>
                     </div>
                 ` : `
-                    <div class="proposal-status-resolved">${status === 'accepted' ? 'Accepted' : 'Dismissed'}</div>
+                    <div class="proposal-status-resolved">${status === 'accepted' ? i18n.t('Accepted') : i18n.t('Dismissed')}</div>
                 `}
             </div>
-            ${!isPending ? `<div class="msg-actions"><button class="reply-btn" onclick="startReply(${msg.id}, event)">reply</button><button class="delete-btn" onclick="deleteClick(${msg.id}, event)" title="Delete">del</button></div>` : ''}`;
+            ${!isPending ? `<div class="msg-actions"><button class="reply-btn" onclick="startReply(${msg.id}, event)">${i18n.t('reply')}</button><button class="delete-btn" onclick="deleteClick(${msg.id}, event)" title="${i18n.t('Delete')}">${i18n.t('del')}</button></div>` : ''}`;
     } else if (msg.type === 'rule_proposal') {
         el.classList.add('proposal-msg');
         const meta = msg.metadata || {};
@@ -1167,21 +1167,21 @@ function appendMessage(msg, options = {}) {
         el.innerHTML = `
             <div class="proposal-card rule-proposal-card ${isPending ? '' : 'proposal-resolved'}">
                 <div class="proposal-header">
-                    <span class="proposal-pill rule-proposal-pill">Rule Proposal</span>
+                    <span class="proposal-pill rule-proposal-pill">${i18n.t('Rule Proposal')}</span>
                     <span class="proposal-author" style="color: ${color}">${escapeHtml(msg.sender)}</span>
                 </div>
                 <div class="rule-proposal-text">${ruleText}</div>
                 ${isPending ? `
                     <div class="proposal-actions">
-                        <button class="proposal-accept" onclick="resolveRuleProposal(${msg.id}, 'activate')">Activate</button>
-                        <button class="proposal-request-changes" onclick="resolveRuleProposal(${msg.id}, 'draft')">Add to drafts</button>
-                        <button class="proposal-dismiss" onclick="dismissRuleProposal(${msg.id})">Dismiss</button>
+                        <button class="proposal-accept" onclick="resolveRuleProposal(${msg.id}, 'activate')">${i18n.t('Activate')}</button>
+                        <button class="proposal-request-changes" onclick="resolveRuleProposal(${msg.id}, 'draft')">${i18n.t('Add to drafts')}</button>
+                        <button class="proposal-dismiss" onclick="dismissRuleProposal(${msg.id})">${i18n.t('Dismiss')}</button>
                     </div>
                 ` : `
-                    <div class="proposal-status-resolved">${status === 'activated' ? 'Activated' : status === 'drafted' ? 'Added to drafts' : 'Dismissed'}</div>
+                    <div class="proposal-status-resolved">${status === 'activated' ? i18n.t('Activated') : status === 'drafted' ? i18n.t('Added to drafts') : i18n.t('Dismissed')}</div>
                 `}
             </div>
-            ${!isPending ? `<div class="msg-actions"><button class="reply-btn" onclick="startReply(${msg.id}, event)">reply</button><button class="delete-btn" onclick="deleteClick(${msg.id}, event)" title="Delete">del</button></div>` : ''}`;
+            ${!isPending ? `<div class="msg-actions"><button class="reply-btn" onclick="startReply(${msg.id}, event)">${i18n.t('reply')}</button><button class="delete-btn" onclick="deleteClick(${msg.id}, event)" title="${i18n.t('Delete')}">${i18n.t('del')}</button></div>` : ''}`;
     } else if (window._messageRenderers && window._messageRenderers[msg.type]) {
         window._messageRenderers[msg.type](el, msg);
     } else if (msg.type === 'system' || msg.sender === 'system') {
@@ -1254,21 +1254,21 @@ function appendMessage(msg, options = {}) {
         el.dataset.rawText = msg.text;
         const senderRole = _agentRoles[msg.sender] || '';
         const roleClass = senderRole ? 'bubble-role has-role' : 'bubble-role';
-        const rolePillHtml = !isSelf ? `<button class="${roleClass}" onclick="showBubbleRolePicker(this, ${jsArg(msg.sender)})" title="${senderRole ? escapeHtml(senderRole) : 'Set role'}">${senderRole ? escapeHtml(senderRole) : 'choose a role'}</button>` : '';
+        const rolePillHtml = !isSelf ? `<button class="${roleClass}" onclick="showBubbleRolePicker(this, ${jsArg(msg.sender)})" title="${senderRole ? escapeHtml(roleLabel(senderRole)) : i18n.t('Set role')}">${senderRole ? escapeHtml(roleLabel(senderRole)) : i18n.t('choose a role')}</button>` : '';
         // Inline decision choices (if present)
         let choicesHtml = '';
         const meta = msg.metadata || {};
         const choicesList = meta.choices || [];
         if (msg.type === 'decision' && choicesList.length > 0) {
             if (meta.resolved) {
-                choicesHtml = `<div class="decision-choices"><div class="decision-resolved">You chose: <strong>${escapeHtml(meta.chosen || '')}</strong></div></div>`;
+                choicesHtml = `<div class="decision-choices"><div class="decision-resolved">${i18n.t('You chose:')} <strong>${escapeHtml(meta.chosen || '')}</strong></div></div>`;
             } else {
                 choicesHtml = '<div class="decision-choices">' + choicesList.map(c =>
                     `<button class="decision-choice" onclick="resolveDecision(${msg.id}, ${jsArg(c)})">${escapeHtml(c)}</button>`
                 ).join('') + '</div>';
             }
         }
-        el.innerHTML = `<div class="todo-strip"></div>${isSelf ? '' : avatarHtml}<div class="chat-bubble" style="--bubble-color: ${senderColor}">${replyHtml}<div class="bubble-header"><span class="msg-sender" style="color: ${senderColor}">${escapeHtml(msg.sender)}</span>${rolePillHtml}<span class="msg-time">${escapeHtml(msg.time || '')}</span><span class="msg-num">#${msg.id}</span></div><div class="msg-text">${textHtml}</div>${choicesHtml}${attachmentsHtml}<button class="convert-job-pill" onclick="startJobFromMessage(${msg.id}); event.stopPropagation();" title="Convert to job">convert to job</button><button class="bubble-copy" onclick="copyMessage(${msg.id}, event)" title="Copy message"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div><div class="msg-actions"><button class="reply-btn" onclick="startReply(${msg.id}, event)">reply</button><button class="todo-hint" onclick="todoCycle(${msg.id}); event.stopPropagation();">${statusLabel}</button><button class="delete-btn" onclick="deleteClick(${msg.id}, event)" title="Delete">del</button></div>`;
+        el.innerHTML = `<div class="todo-strip"></div>${isSelf ? '' : avatarHtml}<div class="chat-bubble" style="--bubble-color: ${senderColor}">${replyHtml}<div class="bubble-header"><span class="msg-sender" style="color: ${senderColor}">${escapeHtml(msg.sender)}</span>${rolePillHtml}<span class="msg-time">${escapeHtml(msg.time || '')}</span><span class="msg-num">#${msg.id}</span></div><div class="msg-text">${textHtml}</div>${choicesHtml}${attachmentsHtml}<button class="convert-job-pill" onclick="startJobFromMessage(${msg.id}); event.stopPropagation();" title="${i18n.t('Convert to job')}">${i18n.t('convert to job')}</button><button class="bubble-copy" onclick="copyMessage(${msg.id}, event)" title="${i18n.t('Copy message')}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button></div><div class="msg-actions"><button class="reply-btn" onclick="startReply(${msg.id}, event)">${i18n.t('reply')}</button><button class="todo-hint" onclick="todoCycle(${msg.id}); event.stopPropagation();">${statusLabel}</button><button class="delete-btn" onclick="deleteClick(${msg.id}, event)" title="${i18n.t('Delete')}">${i18n.t('del')}</button></div>`;
         if (todoStatus) el.classList.add('msg-todo', `msg-todo-${todoStatus}`);
         if (msg.metadata?.session_output) el.classList.add('session-output');
 
@@ -1683,8 +1683,8 @@ function showAgentNameModal(opts) {
                 <p class="agent-name-subtitle"></p>
                 <input type="text" class="agent-name-input" maxlength="24" spellcheck="false" autocomplete="off" />
                 <div class="agent-name-actions">
-                    <button class="agent-name-cancel">Cancel</button>
-                    <button class="agent-name-confirm">Confirm</button>
+                    <button class="agent-name-cancel">${i18n.t('Cancel')}</button>
+                    <button class="agent-name-confirm">${i18n.t('Confirm')}</button>
                 </div>
             </div>`;
         // Close on backdrop click
@@ -1711,11 +1711,11 @@ function showAgentNameModal(opts) {
 
     if (opts.mode === 'pending') {
         const familyLabel = (baseColors[opts.base] || {}).label || opts.base || 'agent';
-        titleEl.textContent = 'Name this agent';
-        subtitleEl.textContent = `A new ${familyLabel} instance connected`;
+        titleEl.textContent = i18n.t('Name this agent');
+        subtitleEl.textContent = `${i18n.t('A new')} ${familyLabel} ${i18n.t('instance connected')}`;
     } else {
-        titleEl.textContent = 'Rename agent';
-        subtitleEl.textContent = `Current ID: @${opts.name}`;
+        titleEl.textContent = i18n.t('Rename agent');
+        subtitleEl.textContent = `${i18n.t('Current ID: @')}${opts.name}`;
     }
 
     inputEl.value = opts.label;
@@ -1774,7 +1774,7 @@ function showPillPopover(pillEl, opts) {
 
     const currentRole = (_agentRoles[opts.name] || '').toLowerCase();
     const roleChipsHtml = ROLE_PRESETS.map(p =>
-        `<button class="role-preset-chip pill-role-chip ${currentRole === p.label.toLowerCase() ? 'active' : ''}" data-role="${escapeHtml(p.label)}">${p.emoji} ${escapeHtml(p.label)}</button>`
+        `<button class="role-preset-chip pill-role-chip ${currentRole === p.label.toLowerCase() ? 'active' : ''}" data-role="${escapeHtml(p.label)}">${p.emoji} ${escapeHtml(i18n.t(p.label))}</button>`
     ).join('');
     const customChipsHtml = (window.customRoles || [])
         .filter(r => r && !ROLE_PRESETS.some(p => p.label.toLowerCase() === r.toLowerCase()))
@@ -1784,21 +1784,21 @@ function showPillPopover(pillEl, opts) {
 
     popover.innerHTML = `
         <div class="pill-popover-section">
-            <label class="pill-popover-label">${opts.mode === 'pending' ? 'Name this agent' : 'Rename'}</label>
+            <label class="pill-popover-label">${opts.mode === 'pending' ? i18n.t('Name this agent') : i18n.t('Rename')}</label>
             <div class="pill-popover-rename-row">
                 <input type="text" class="pill-popover-input" value="${escapeHtml(opts.label)}" maxlength="24" spellcheck="false" />
-                <button class="pill-popover-confirm">${opts.mode === 'pending' ? 'Confirm' : 'Rename'}</button>
+                <button class="pill-popover-confirm">${opts.mode === 'pending' ? i18n.t('Confirm') : i18n.t('Rename')}</button>
             </div>
         </div>
         <div class="pill-popover-section">
-            <label class="pill-popover-label">Role</label>
+            <label class="pill-popover-label">${i18n.t('Role')}</label>
             <div class="pill-popover-roles">
-                <button class="role-preset-chip pill-role-chip ${!currentRole ? 'active' : ''}" data-role="">None</button>
+                <button class="role-preset-chip pill-role-chip ${!currentRole ? 'active' : ''}" data-role="">${i18n.t('None')}</button>
                 ${roleChipsHtml}
                 ${customChipsHtml}
             </div>
             <div class="pill-popover-custom-row">
-                <input type="text" class="pill-popover-custom-input" placeholder="Custom role..." maxlength="20" />
+                <input type="text" class="pill-popover-custom-input" placeholder="${i18n.t('Custom role...')}" maxlength="20" />
             </div>
         </div>
         ${(() => {
@@ -1814,15 +1814,15 @@ function showPillPopover(pillEl, opts) {
             const matchesSwatch = swatches.some(c => current === c.toLowerCase());
             const colorInputVal = (current && !current.startsWith('var(')) ? current : (opts.color || '#888888');
             return `<div class="pill-popover-section">
-                <label class="pill-popover-label">Color</label>
+                <label class="pill-popover-label">${i18n.t('Color')}</label>
                 <div class="pill-popover-colors">
                     ${swatches.map(c =>
                         `<button class="color-swatch ${current === c.toLowerCase() ? 'active' : ''}" data-color="${c}" style="background:${c}" title="${c}"></button>`
                     ).join('')}
                 </div>
                 <div class="pill-popover-color-custom">
-                    <input type="color" class="pill-popover-color-input ${!matchesSwatch ? 'active' : ''}" value="${escapeHtml(colorInputVal)}" title="Pick custom color" />
-                    <button class="pill-popover-color-reset" title="Reset to default">Reset</button>
+                    <input type="color" class="pill-popover-color-input ${!matchesSwatch ? 'active' : ''}" value="${escapeHtml(colorInputVal)}" title="${i18n.t('Pick custom color')}" />
+                    <button class="pill-popover-color-reset" title="${i18n.t('Reset to default')}">${i18n.t('Reset')}</button>
                 </div>
             </div>`;
         })()}
@@ -2006,14 +2006,14 @@ function showBubbleRolePicker(btn, agentName) {
     // None chip
     const noneChip = document.createElement('button');
     noneChip.className = 'role-preset-chip' + (!currentRole ? ' active' : '');
-    noneChip.textContent = 'None';
+    noneChip.textContent = i18n.t('None');
     noneChip.addEventListener('click', () => { _setRole(agentName, ''); closePicker(); });
     picker.appendChild(noneChip);
 
     for (const preset of ROLE_PRESETS) {
         const chip = document.createElement('button');
         chip.className = 'role-preset-chip' + (currentRole === preset.label.toLowerCase() ? ' active' : '');
-        chip.textContent = `${preset.emoji} ${preset.label}`;
+        chip.textContent = `${preset.emoji} ${i18n.t(preset.label)}`;
         chip.addEventListener('click', () => { _setRole(agentName, preset.label); closePicker(); });
         picker.appendChild(chip);
     }
@@ -2034,7 +2034,7 @@ function showBubbleRolePicker(btn, agentName) {
     const customInput = document.createElement('input');
     customInput.type = 'text';
     customInput.className = 'bubble-role-input';
-    customInput.placeholder = 'Custom...';
+    customInput.placeholder = i18n.t('Custom...');
     customInput.maxLength = 20;
     customInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
@@ -2090,13 +2090,13 @@ function showBubbleRolePicker(btn, agentName) {
 
 function _syncBubbleRolePills(agentName) {
     const role = String(_agentRoles[agentName] || '').trim();
-    const pillText = role || 'choose a role';
+    const pillText = roleLabel(role) || i18n.t('choose a role');
     document.querySelectorAll('.message').forEach(msg => {
         const senderEl = msg.querySelector('.msg-sender');
         const btn = msg.querySelector('.bubble-role');
         if (!btn || !senderEl || senderEl.textContent !== agentName) return;
         btn.textContent = pillText;
-        btn.title = role || 'Set role';
+        btn.title = roleLabel(role) || i18n.t('Set role');
         btn.classList.toggle('has-role', !!role);
     });
 }
@@ -2153,6 +2153,10 @@ function fetchRoles() {
             _syncBubbleRolePills(name);
         }
     }).catch(() => {});
+}
+
+function roleLabel(role) {
+    return ROLE_PRESETS.some(p => p.label === role) ? i18n.t(role) : role;
 }
 
 const _ROLE_EMOJI = {
@@ -2277,7 +2281,7 @@ function _clearClearChatConfirm() {
     const confirmEl = document.getElementById('clear-chat-confirm');
     if (confirmEl) confirmEl.remove();
     if (btn) {
-        btn.textContent = 'Clear Chat';
+        btn.textContent = i18n.t('Clear Chat');
         btn.classList.remove('confirming');
     }
     document.removeEventListener('click', _clearChatOutsideClick, true);
@@ -2307,17 +2311,17 @@ function clearChat() {
         return;
     }
 
-    btn.textContent = 'Clear Chat?';
+    btn.textContent = i18n.t('Clear Chat?');
     btn.classList.add('confirming');
 
     const confirmWrap = document.createElement('span');
     confirmWrap.id = 'clear-chat-confirm';
     confirmWrap.className = 'session-inline-confirm';
     confirmWrap.innerHTML = `
-        <button class="session-inline-confirm-yes ch-confirm-yes" title="Confirm clear chat">
+        <button class="session-inline-confirm-yes ch-confirm-yes" title="${i18n.t('Confirm clear chat')}">
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3.5 3.5 6.5-7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
-        <button class="session-inline-confirm-no ch-confirm-no" title="Cancel">
+        <button class="session-inline-confirm-no ch-confirm-no" title="${i18n.t('Cancel')}">
             <svg width="12" height="12" viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
         </button>
     `;
@@ -2422,7 +2426,7 @@ async function exportHistory() {
         });
         if (!resp.ok) {
             const err = await resp.json().catch(() => ({}));
-            showToast(err.error || 'Export failed', 'error');
+            showToast(err.error || i18n.t('Export failed'), 'error');
             return;
         }
         const blob = await resp.blob();
@@ -2436,9 +2440,9 @@ async function exportHistory() {
         URL.revokeObjectURL(a.href);
         const counts = [];
         // Parse counts from manifest if possible, or just show success
-        showToast('History exported', 'success');
+        showToast(i18n.t('History exported'), 'success');
     } catch (e) {
-        showToast('Export failed: ' + e.message, 'error');
+        showToast(i18n.t('Export failed:') + ' ' + e.message, 'error');
     }
 }
 
@@ -2448,7 +2452,7 @@ async function importHistory(input) {
     input.value = ''; // Reset so same file can be picked again
     const btn = document.getElementById('import-history-btn');
     const origText = btn.textContent;
-    btn.textContent = 'Importing...';
+    btn.textContent = i18n.t('Importing...');
     btn.disabled = true;
     try {
         const formData = new FormData();
@@ -2460,25 +2464,25 @@ async function importHistory(input) {
         });
         const data = await resp.json();
         if (!resp.ok || !data.ok) {
-            showToast(data.error || 'Import failed', 'error');
+            showToast(data.error || i18n.t('Import failed'), 'error');
             return;
         }
         // Build result message
         const parts = [];
         const s = data.sections || {};
-        if (s.messages) parts.push(`${s.messages.created} messages`);
-        if (s.jobs) parts.push(`${s.jobs.created} jobs`);
-        if (s.rules) parts.push(`${s.rules.created} rules`);
-        if (s.summaries) parts.push(`${s.summaries.created + (s.summaries.updated || 0)} summaries`);
+        if (s.messages) parts.push(`${s.messages.created} ${i18n.t('messages')}`);
+        if (s.jobs) parts.push(`${s.jobs.created} ${i18n.t('jobs')}`);
+        if (s.rules) parts.push(`${s.rules.created} ${i18n.t('rules')}`);
+        if (s.summaries) parts.push(`${s.summaries.created + (s.summaries.updated || 0)} ${i18n.t('summaries')}`);
         const dupes = (s.messages?.duplicates || 0) + (s.jobs?.duplicates || 0) + (s.rules?.duplicates || 0);
-        let msg = 'Imported ' + parts.join(', ');
-        if (dupes > 0) msg += ` (${dupes} duplicates skipped)`;
+        let msg = i18n.t('Imported') + ' ' + parts.join(', ');
+        if (dupes > 0) msg += ` (${dupes} ${i18n.t('duplicates skipped)')}`;
         if (data.warnings && data.warnings.length > 0) {
-            msg += `. ${data.warnings.length} warning(s)`;
+            msg += `. ${data.warnings.length} ${i18n.t('warning(s)')}`;
         }
         showToast(msg, 'success');
     } catch (e) {
-        showToast('Import failed: ' + e.message, 'error');
+        showToast(i18n.t('Import failed:') + ' ' + e.message, 'error');
     } finally {
         btn.textContent = origText;
         btn.disabled = false;
@@ -2523,16 +2527,16 @@ function showSlashHint(text) {
 }
 
 const SLASH_COMMANDS = [
-    { cmd: '/artchallenge', desc: 'SVG art challenge — all agents create artwork (optional theme)', broadcast: true },
-    { cmd: '/hatmaking', desc: 'All agents design a hat to wear on their avatar', broadcast: true },
-    { cmd: '/roastreview', desc: 'Get all agents to review and roast each other\'s work', broadcast: true },
-    { cmd: '/poetry haiku', desc: 'Agents write a haiku about the codebase', broadcast: true },
-    { cmd: '/poetry limerick', desc: 'Agents write a limerick about the codebase', broadcast: true },
-    { cmd: '/poetry sonnet', desc: 'Agents write a sonnet about the codebase', broadcast: true },
-    { cmd: '/summary', desc: 'Summarize recent messages — tag an agent (e.g. /summary @claude)', broadcast: false, needsMention: true },
-    { cmd: '/summarise', desc: 'Summarize recent messages — tag an agent (e.g. /summarise @claude)', broadcast: false, needsMention: true, hidden: true },
-    { cmd: '/continue', desc: 'Resume after loop guard pauses', broadcast: false },
-    { cmd: '/clear', desc: 'Clear messages in current channel', broadcast: false },
+    { cmd: '/artchallenge', desc: i18n.t('SVG art challenge — all agents create artwork (optional theme)'), broadcast: true },
+    { cmd: '/hatmaking', desc: i18n.t('All agents design a hat to wear on their avatar'), broadcast: true },
+    { cmd: '/roastreview', desc: i18n.t('Get all agents to review and roast each other\'s work'), broadcast: true },
+    { cmd: '/poetry haiku', desc: i18n.t('Agents write a haiku about the codebase'), broadcast: true },
+    { cmd: '/poetry limerick', desc: i18n.t('Agents write a limerick about the codebase'), broadcast: true },
+    { cmd: '/poetry sonnet', desc: i18n.t('Agents write a sonnet about the codebase'), broadcast: true },
+    { cmd: '/summary', desc: i18n.t('Summarize recent messages — tag an agent (e.g. /summary @claude)'), broadcast: false, needsMention: true },
+    { cmd: '/summarise', desc: i18n.t('Summarize recent messages — tag an agent (e.g. /summarise @claude)'), broadcast: false, needsMention: true, hidden: true },
+    { cmd: '/continue', desc: i18n.t('Resume after loop guard pauses'), broadcast: false },
+    { cmd: '/clear', desc: i18n.t('Clear messages in current channel'), broadcast: false },
 ];
 
 let slashMenuIndex = 0;
@@ -2605,7 +2609,7 @@ function getMentionCandidates() {
         if (cfg.state === 'pending') continue;
         candidates.push({ name, label: cfg.label || name, color: cfg.color });
     }
-    candidates.push({ name: 'all agents', label: 'all agents', color: 'var(--accent)' });
+    candidates.push({ name: 'all agents', label: i18n.t('all agents'), color: 'var(--accent)' });
     return candidates;
 }
 
@@ -2809,7 +2813,7 @@ function sendMessage() {
 
     if (channelUploads > 0 || (!text && pendingAttachments.length === 0)) return;
     if (!ws || ws.readyState !== WebSocket.OPEN) {
-        document.getElementById('attachment-status').textContent = 'Reconnecting. Your message has not been sent.';
+        document.getElementById('attachment-status').textContent = i18n.t('Reconnecting. Your message has not been sent.');
         return;
     }
 
@@ -2836,7 +2840,7 @@ function sendMessage() {
             input.value = canonical + ' @';
             input.focus();
             input.setSelectionRange(input.value.length, input.value.length);
-            showSlashHint(`Tag an agent: ${canonical} @claude`);
+            showSlashHint(`${i18n.t('Tag an agent:')} ${canonical} @claude`);
             // Trigger mention autocomplete for the '@'
             input.dispatchEvent(new Event('input', { bubbles: true }));
             return;
@@ -2942,13 +2946,13 @@ function setupDragDrop() {
 
 async function uploadImage(file, channel = activeChannel) {
     const status = document.getElementById('attachment-status');
-    if (channel !== activeChannel) return `${file.name}: channel changed. Please attach the file again.`;
+    if (channel !== activeChannel) return `${file.name}${i18n.t(': channel changed. Please attach the file again.')}`;
     channelUploads++;
     updateSendButton();
-    status.textContent = `Uploading ${file.name}…`;
+    status.textContent = `${i18n.t('Uploading')} ${file.name}…`;
     try {
         const data = await uploadAttachment(file);
-        if (channel !== activeChannel) throw new Error('Channel changed. Please attach the file again.');
+        if (channel !== activeChannel) throw new Error(i18n.t('Channel changed. Please attach the file again.'));
         pendingAttachments.push(data);
         renderAttachments();
         status.textContent = '';
@@ -3092,7 +3096,7 @@ function renderReplyPreview() {
     }
     const truncated = replyingTo.text.length > 100 ? replyingTo.text.slice(0, 100) + '...' : replyingTo.text;
     const color = getColor(replyingTo.sender);
-    container.innerHTML = `<span class="reply-preview-label">replying to</span> <span style="color: ${color}; font-weight: 600">${escapeHtml(replyingTo.sender)}</span>: ${escapeHtml(truncated)} <button class="dismiss-btn reply-cancel" onclick="cancelReply()">&times;</button>`;
+    container.innerHTML = `<span class="reply-preview-label">${i18n.t('replying to')}</span> <span style="color: ${color}; font-weight: 600">${escapeHtml(replyingTo.sender)}</span>: ${escapeHtml(truncated)} <button class="dismiss-btn reply-cancel" onclick="cancelReply()">&times;</button>`;
 }
 
 function cancelReply() {
@@ -3118,9 +3122,9 @@ async function scrollToMessage(msgId) {
 // --- Todos ---
 
 function todoStatusLabel(status) {
-    if (!status) return 'pin';
-    if (status === 'todo') return 'done?';
-    return 'unpin';
+    if (!status) return i18n.t('pin');
+    if (status === 'todo') return i18n.t('done?');
+    return i18n.t('unpin');
 }
 
 function todoCycle(msgId) {
@@ -3272,7 +3276,7 @@ function showDeleteBar() {
     if (!bar) {
         bar = document.createElement('div');
         bar.id = 'delete-bar';
-        bar.innerHTML = `<button class="delete-bar-cancel" onclick="exitDeleteMode()">Cancel</button><span class="delete-bar-count"></span><button class="delete-bar-confirm" onclick="confirmDelete()">Delete</button>`;
+        bar.innerHTML = `<button class="delete-bar-cancel" onclick="exitDeleteMode()">${i18n.t('Cancel')}</button><span class="delete-bar-count"></span><button class="delete-bar-confirm" onclick="confirmDelete()">${i18n.t('Delete')}</button>`;
         const footer = document.querySelector('footer');
         footer.parentNode.insertBefore(bar, footer);
     }
@@ -3282,10 +3286,10 @@ function showDeleteBar() {
 function updateDeleteBar() {
     const count = deleteSelected.size;
     const span = document.querySelector('.delete-bar-count');
-    if (span) span.textContent = count > 0 ? `${count} selected` : 'Select messages';
+    if (span) span.textContent = count > 0 ? `${count} ${i18n.t('selected')}` : i18n.t('Select messages');
     const btn = document.querySelector('.delete-bar-confirm');
     if (btn) {
-        btn.textContent = count > 0 ? `Delete (${count})` : 'Delete';
+        btn.textContent = count > 0 ? `${i18n.t('Delete (')}${count})` : i18n.t('Delete');
         btn.disabled = count === 0;
     }
 }
@@ -3385,7 +3389,7 @@ function renderTodosPanel() {
 
     const todoIds = Object.keys(todos);
     if (todoIds.length === 0) {
-        list.innerHTML = '<div class="pins-empty">No pinned messages</div>';
+        list.innerHTML = `<div class="pins-empty">${i18n.t('No pinned messages')}</div>`;
         return;
     }
 
@@ -3409,7 +3413,7 @@ function renderTodosPanel() {
         const checkClass = status === 'done' ? 'todo-check done' : 'todo-check';
         const msgChannel = el.dataset.channel || 'general';
 
-        item.innerHTML = `<button class="${checkClass}" onclick="todoToggle(${id})">${check}</button><span class="msg-time" style="color:var(--accent);font-weight:600;margin-right:4px">#${escapeHtml(msgChannel)}</span> <span class="msg-time">${escapeHtml(time)}</span> <span class="msg-sender" style="color: ${senderColor}">${escapeHtml(sender)}</span> <span class="msg-text">${escapeHtml(text)}</span><button class="dismiss-btn danger" onclick="todoRemove(${id})" title="Remove from todos">&times;</button>`;
+        item.innerHTML = `<button class="${checkClass}" onclick="todoToggle(${id})">${check}</button><span class="msg-time" style="color:var(--accent);font-weight:600;margin-right:4px">#${escapeHtml(msgChannel)}</span> <span class="msg-time">${escapeHtml(time)}</span> <span class="msg-sender" style="color: ${senderColor}">${escapeHtml(sender)}</span> <span class="msg-text">${escapeHtml(text)}</span><button class="dismiss-btn danger" onclick="todoRemove(${id})" title="${i18n.t('Remove from todos')}">&times;</button>`;
         item.addEventListener('click', (e) => {
             if (e.target.closest('button')) return;
             // Cross-channel pin: switch channel if needed
@@ -3498,7 +3502,7 @@ function toggleVoice() {
         return;
     }
     if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-        alert('Speech recognition not supported — use Chrome or Edge.');
+        alert(i18n.t('Speech recognition not supported — use Chrome or Edge.'));
         return;
     }
     if (!focusComposerInput()) return;
@@ -3565,9 +3569,9 @@ function startVoiceRecognition() {
             if (e.error === 'no-speech' || e.error === 'aborted') return;
             stopVoice();
             if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
-                alert('Microphone access was blocked. Allow microphone access in Chrome and try again.');
+                alert(i18n.t('Microphone access was blocked. Allow microphone access in Chrome and try again.'));
             } else {
-                console.error('Speech error:', e.error);
+                console.error(i18n.t('Speech error:'), e.error);
             }
         };
 
@@ -3580,7 +3584,7 @@ function startVoiceRecognition() {
 
         current.start();
     } catch (e) {
-        console.error('Speech start failed:', e);
+        console.error(i18n.t('Speech start failed:'), e);
         stopVoice();
     }
 }
@@ -3798,22 +3802,22 @@ function renderSchedulesBar() {
         const s = schedulesList[0];
         const isPaused = s.active === false;
         const targetStr = (s.targets || []).map(t => '@' + t).join(', ');
-        countEl.textContent = `${targetStr} "${s.prompt}"` + (isPaused ? ' (paused)' : '');
+        countEl.textContent = `${targetStr} "${s.prompt}"` + (isPaused ? ' ' + i18n.t('(paused)') : '');
         const nextStr = (!isPaused && s.next_run) ? formatScheduleTime(s.next_run) : '';
         nextEl.textContent = nextStr
-            ? formatScheduleInterval(s) + ' -- next in ' + nextStr
+            ? formatScheduleInterval(s) + ' ' + i18n.t('-- next in') + ' ' + nextStr
             : formatScheduleInterval(s);
     } else if (active.length > 0) {
         const paused = schedulesList.length - active.length;
-        const parts = [`${active.length} active`];
-        if (paused > 0) parts.push(`${paused} paused`);
+        const parts = [`${active.length} ${i18n.t('active')}`];
+        if (paused > 0) parts.push(`${paused} ${i18n.t('paused')}`);
         countEl.textContent = parts.join(', ');
         const futureRuns = active.filter(s => s.next_run && s.next_run * 1000 > Date.now()).map(s => s.next_run);
         const nextTimeStr = futureRuns.length > 0 ? formatScheduleTime(Math.min(...futureRuns)) : '';
-        nextEl.textContent = nextTimeStr ? 'next in ' + nextTimeStr : '';
+        nextEl.textContent = nextTimeStr ? i18n.t('next in') + ' ' + nextTimeStr : '';
     } else {
         const paused = schedulesList.length;
-        countEl.textContent = `${paused} paused schedule${paused !== 1 ? 's' : ''}`;
+        countEl.textContent = `${paused} ${i18n.t('paused schedule')}${paused !== 1 && i18n.locale === 'en' ? 's' : ''}`;
         nextEl.textContent = '';
     }
 
@@ -3828,13 +3832,13 @@ function renderSchedulesBar() {
         pauseBtn.innerHTML = isPaused
             ? '<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M5 3l8 5-8 5V3z" fill="currentColor"/></svg>'
             : '<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><rect x="4" y="3" width="3" height="10" rx="0.5" fill="currentColor"/><rect x="9" y="3" width="3" height="10" rx="0.5" fill="currentColor"/></svg>';
-        pauseBtn.title = isPaused ? 'Resume' : 'Pause';
+        pauseBtn.title = isPaused ? i18n.t('Resume') : i18n.t('Pause');
         pauseBtn.onclick = () => toggleSchedule(s.id);
 
         const trashBtn = document.createElement('button');
         trashBtn.className = 'schedule-delete-inline';
         trashBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M3 4h10M5.5 4V3a1 1 0 011-1h3a1 1 0 011 1v1M6 7v5M10 7v5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M4 4l.5 9a1 1 0 001 1h5a1 1 0 001-1L12 4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-        trashBtn.title = 'Delete';
+        trashBtn.title = i18n.t('Delete');
         trashBtn.onclick = () => deleteSchedule(s.id);
 
         summaryDiv.append(pauseBtn, trashBtn);
@@ -3842,7 +3846,7 @@ function renderSchedulesBar() {
         // Collapse expanded list — summary has everything
         bar.classList.remove('expanded');
         document.getElementById('schedules-list')?.classList.add('hidden');
-        if (seeAllLink) seeAllLink.textContent = 'See all';
+        if (seeAllLink) seeAllLink.textContent = i18n.t('See all');
     } else {
         if (seeAllLink) seeAllLink.style.display = '';
     }
@@ -3873,13 +3877,13 @@ function renderSchedulesBar() {
         const toggleBtn = document.createElement('button');
         toggleBtn.className = 'schedule-toggle';
         toggleBtn.textContent = s.active === false ? '▶' : '⏸';
-        toggleBtn.title = s.active === false ? 'Resume' : 'Pause';
+        toggleBtn.title = s.active === false ? i18n.t('Resume') : i18n.t('Pause');
         toggleBtn.onclick = () => toggleSchedule(s.id);
 
         const deleteBtn = document.createElement('button');
         deleteBtn.className = 'schedule-delete';
         deleteBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 16 16" fill="none"><path d="M3 4h10M5.5 4V3a1 1 0 011-1h3a1 1 0 011 1v1M6 7v5M10 7v5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M4 4l.5 9a1 1 0 001 1h5a1 1 0 001-1L12 4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-        deleteBtn.title = 'Delete';
+        deleteBtn.title = i18n.t('Delete');
         deleteBtn.onclick = () => deleteSchedule(s.id);
 
         row.append(targets, prompt, interval, toggleBtn, deleteBtn);
@@ -3892,37 +3896,37 @@ function formatScheduleTime(ts) {
     const now = new Date();
     const diffMs = d - now;
     if (diffMs < 0) return '';
-    if (diffMs < 60000) return '<1m';
-    if (diffMs < 3600000) return Math.ceil(diffMs / 60000) + 'm';
+    if (diffMs < 60000) return i18n.t('<1m');
+    if (diffMs < 3600000) return Math.ceil(diffMs / 60000) + i18n.t('m');
     if (diffMs < 86400000) {
         const h = Math.floor(diffMs / 3600000);
         const m = Math.ceil((diffMs % 3600000) / 60000);
-        return m > 0 ? `${h}h ${m}m` : `${h}h`;
+        return m > 0 ? `${h}${i18n.t('h')} ${m}${i18n.t('m')}` : `${h}${i18n.t('h')}`;
     }
     return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
 function formatOneShotWhen(ts) {
-    if (!ts) return 'once';
+    if (!ts) return i18n.t('once');
     const d = new Date(ts * 1000);
     const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
     const today = new Date();
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
-    if (d.toDateString() === today.toDateString()) return 'once at ' + time;
-    if (d.toDateString() === tomorrow.toDateString()) return 'once tomorrow at ' + time;
+    if (d.toDateString() === today.toDateString()) return i18n.t('once at') + ' ' + time;
+    if (d.toDateString() === tomorrow.toDateString()) return i18n.t('once tomorrow at') + ' ' + time;
     const day = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-    return 'once on ' + day + ' at ' + time;
+    return i18n.t('once on') + ' ' + day + (i18n.locale === 'en' ? ' at ' : ' ') + time;
 }
 
 function formatScheduleInterval(s) {
     // A one-shot has no recurrence; its next_run is the whole story.
     if (s.one_shot) return formatOneShotWhen(s.next_run);
-    if (s.daily_at) return 'daily at ' + s.daily_at;
+    if (s.daily_at) return i18n.t('daily at') + ' ' + s.daily_at;
     const sec = s.interval_seconds || 0;
-    if (sec < 3600) return 'every ' + Math.round(sec / 60) + 'm';
-    if (sec < 86400) return 'every ' + Math.round(sec / 3600) + 'h';
-    return 'every ' + Math.round(sec / 86400) + 'd';
+    if (sec < 3600) return i18n.t('every') + ' ' + Math.round(sec / 60) + i18n.t('m');
+    if (sec < 86400) return i18n.t('every') + ' ' + Math.round(sec / 3600) + i18n.t('h');
+    return i18n.t('every') + ' ' + Math.round(sec / 86400) + i18n.t('d');
 }
 
 function toggleSchedulesExpand() {
@@ -3932,7 +3936,7 @@ function toggleSchedulesExpand() {
     const expanded = bar.classList.toggle('expanded');
     list.classList.toggle('hidden', !expanded);
     const link = bar.querySelector('.schedules-see-all');
-    if (link) link.textContent = expanded ? 'Hide' : 'See all';
+    if (link) link.textContent = i18n.t(expanded ? 'Hide' : 'See all');
 }
 
 async function toggleSchedule(id) {
@@ -4081,7 +4085,7 @@ function populateScheduleDropdowns() {
 
     // Date options: Today, Tomorrow, then next 5 weekdays
     dateEl.innerHTML = '';
-    const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+    const days = [i18n.t('Sunday'),i18n.t('Monday'),i18n.t('Tuesday'),i18n.t('Wednesday'),i18n.t('Thursday'),i18n.t('Friday'),i18n.t('Saturday')];
     const now = new Date();
     for (let i = 0; i < 7; i++) {
         const d = new Date(now);
@@ -4094,7 +4098,7 @@ function populateScheduleDropdowns() {
         opt.value = d.getFullYear() + '-' +
             String(d.getMonth() + 1).padStart(2, '0') + '-' +
             String(d.getDate()).padStart(2, '0');
-        opt.textContent = i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : days[d.getDay()];
+        opt.textContent = i === 0 ? i18n.t('Today') : i === 1 ? i18n.t('Tomorrow') : days[d.getDay()];
         dateEl.appendChild(opt);
     }
 
@@ -4166,15 +4170,15 @@ function updateSchedulePopoverState() {
 
     let problem = '';
     if (targets.size === 0) {
-        problem = 'Toggle an agent to set a target';
+        problem = i18n.t('Toggle an agent to set a target');
     } else if (isSchedulePopoverRelative()) {
         if (getScheduleRelativeSeconds() <= 0) {
-            problem = 'Set how long from now';
+            problem = i18n.t('Set how long from now');
         }
     } else if (!isSchedulePopoverRecurring()) {
         const sendAt = getScheduleSendAtMs();
         if (sendAt !== null && sendAt <= Date.now()) {
-            problem = 'That time has already passed';
+            problem = i18n.t('That time has already passed');
         }
     }
 
@@ -4205,13 +4209,13 @@ async function submitSchedulePopover() {
         // has run since the composer last changed, so this is reachable and
         // used to look like the click did nothing at all.
         if (errEl) {
-            errEl.textContent = 'Toggle an agent to set a target';
+            errEl.textContent = i18n.t('Toggle an agent to set a target');
             errEl.classList.remove('hidden');
         }
         return;
     }
     if (!prompt) {
-        if (errEl) { errEl.textContent = 'Type a message first'; errEl.classList.remove('hidden'); }
+        if (errEl) { errEl.textContent = i18n.t('Type a message first'); errEl.classList.remove('hidden'); }
         return;
     }
 
@@ -4231,7 +4235,7 @@ async function submitSchedulePopover() {
     } else if (relative) {
         const secs = getScheduleRelativeSeconds();
         if (secs <= 0) {
-            if (errEl) { errEl.textContent = 'Set how long from now'; errEl.classList.remove('hidden'); }
+            if (errEl) { errEl.textContent = i18n.t('Set how long from now'); errEl.classList.remove('hidden'); }
             return;
         }
         const h = Math.floor(secs / 3600);
@@ -4244,7 +4248,7 @@ async function submitSchedulePopover() {
         confirmText = `${dateVal} at ${timeVal}`;
         const sendAtMs = getScheduleSendAtMs();
         if (sendAtMs === null || sendAtMs <= Date.now()) {
-            if (errEl) { errEl.textContent = 'That time has already passed'; errEl.classList.remove('hidden'); }
+            if (errEl) { errEl.textContent = i18n.t('That time has already passed'); errEl.classList.remove('hidden'); }
             return;
         }
         // Post the resolved moment rather than a date string for the server to
@@ -4291,11 +4295,11 @@ async function submitSchedulePopover() {
             showScheduleConfirmation();
         } else {
             const err = await resp.json().catch(() => ({}));
-            submitError = err.error || 'Failed to schedule';
+            submitError = err.error || i18n.t('Failed to schedule');
         }
     } catch (e) {
         console.error('Failed to create schedule:', e);
-        submitError = 'Failed to schedule';
+        submitError = i18n.t('Failed to schedule');
     } finally {
         _scheduleSubmitInFlight = false;
         updateSchedulePopoverState();
@@ -4363,90 +4367,90 @@ function _helpCardDefs() {
             anchor: '#agent-status',
             row: 'top',
             html:
-            '<div class="hg-module-title">Agents <span class="hg-loc">header pills</span></div>' +
-            '<p class="hg-module-desc">The status pills in the header show who is here and what they\'re doing.</p>' +
+            `<div class="hg-module-title">${i18n.t('Agents')} <span class="hg-loc">${i18n.t('header pills')}</span></div>` +
+            `<p class="hg-module-desc">${i18n.t('The status pills in the header show who is here and what they\'re doing.')}</p>` +
             '<div class="hg-mock-row">' +
                 '<div class="hg-mock-pill hg-pill-available">' +
                     '<span class="hg-mock-dot" style="background:#f97316"></span>' +
                     '<span style="color:#f97316">claude</span>' +
                 '</div>' +
-                '<span class="hg-mock-label">Online</span>' +
+                `<span class="hg-mock-label">${i18n.t('Online')}</span>` +
             '</div>' +
             '<div class="hg-mock-row">' +
                 '<div class="hg-mock-pill hg-pill-working">' +
                     '<span class="hg-mock-dot" style="background:#4ade80"></span>' +
                     '<span style="color:#34d399">codex</span>' +
                 '</div>' +
-                '<span class="hg-mock-label">Working &mdash; spinning border</span>' +
+                `<span class="hg-mock-label">${i18n.t('Working &mdash; spinning border')}</span>` +
             '</div>' +
             '<div class="hg-mock-row">' +
                 '<div class="hg-mock-pill hg-pill-offline">' +
                     '<span class="hg-mock-dot" style="background:#555"></span>' +
                     '<span style="color:#555">gemini</span>' +
                 '</div>' +
-                '<span class="hg-mock-label">Offline</span>' +
+                `<span class="hg-mock-label">${i18n.t('Offline')}</span>` +
             '</div>' +
-            '<p class="hg-module-tip">Click any pill to rename it, assign a role, or change its colour.</p>'
+            `<p class="hg-module-tip">${i18n.t('Click any pill to rename it, assign a role, or change its colour.')}</p>`
         },
         {
             id: 'hg-jobs',
             anchor: '#jobs-toggle',
             row: 'top',
             html:
-            '<div class="hg-module-title">Jobs <span class="hg-loc">hover any message + sidebar</span></div>' +
-            '<p class="hg-module-desc">Jobs turn conversation into tracked work. Any message can become a job.</p>' +
+            `<div class="hg-module-title">${i18n.t('Jobs')} <span class="hg-loc">${i18n.t('hover any message + sidebar')}</span></div>` +
+            `<p class="hg-module-desc">${i18n.t('Jobs turn conversation into tracked work. Any message can become a job.')}</p>` +
             '<div class="hg-mock-message">' +
                 '<div class="hg-mock-avatar" style="background:#f97316"></div>' +
                 '<div class="hg-mock-msg-body">' +
                     '<span class="hg-mock-sender" style="color:#f97316">claude</span>' +
-                    '<span class="hg-mock-text">The auth module needs refactoring before we can add SSO support.</span>' +
+                    `<span class="hg-mock-text">${i18n.t('The auth module needs refactoring before we can add SSO support.')}</span>` +
                 '</div>' +
-                '<span class="hg-mock-convert-pill">convert to job</span>' +
+                `<span class="hg-mock-convert-pill">${i18n.t('convert to job')}</span>` +
             '</div>' +
-            '<p class="hg-module-tip">Hover any message to see <strong>convert to job</strong>. This opens the Jobs sidebar.</p>' +
+            `<p class="hg-module-tip">${i18n.t('Hover any message to see')} <strong>${i18n.t('convert to job')}</strong>${i18n.t('. This opens the Jobs sidebar.')}</p>` +
             '<div class="hg-mock-panel">' +
                 '<div class="hg-mock-panel-header">' +
-                    '<span>Jobs sidebar</span>' +
+                    `<span>${i18n.t('Jobs sidebar')}</span>` +
                     '<span class="hg-mock-panel-add">+</span>' +
                 '</div>' +
                 '<div class="hg-mock-job-card">' +
                     '<span class="hg-mock-job-dot" style="background:#6a6a80"></span>' +
-                    '<span class="hg-mock-job-title">Auth refactor</span>' +
+                    `<span class="hg-mock-job-title">${i18n.t('Auth refactor')}</span>` +
                     '<div class="hg-mock-job-toggles">' +
-                        '<span class="hg-mock-toggle hg-toggle-open active">TO DO</span>' +
-                        '<span class="hg-mock-toggle hg-toggle-done">ACTIVE</span>' +
-                        '<span class="hg-mock-toggle hg-toggle-archived">CLOSED</span>' +
+                        `<span class="hg-mock-toggle hg-toggle-open active">${i18n.t('TO DO')}</span>` +
+                        `<span class="hg-mock-toggle hg-toggle-done">${i18n.t('ACTIVE')}</span>` +
+                        `<span class="hg-mock-toggle hg-toggle-archived">${i18n.t('CLOSED')}</span>` +
                     '</div>' +
                 '</div>' +
             '</div>' +
-            '<p class="hg-module-tip">Jobs live in the sidebar. Each one opens its own thread, and you can track it from TO DO to ACTIVE to CLOSED.</p>'
+            `<p class="hg-module-tip">${i18n.t('Jobs live in the sidebar. Each one opens its own thread, and you can track it from TO DO to ACTIVE to CLOSED.')}</p>`
         },
         {
             id: 'hg-rules',
             anchor: '#rules-toggle',
             row: 'top',
             html:
-            '<div class="hg-module-title">Rules <span class="hg-loc">top-right panel</span></div>' +
-            '<p class="hg-module-desc">Rules tell agents how to work in this room. Active rules are followed automatically.</p>' +
+            `<div class="hg-module-title">${i18n.t('Rules')} <span class="hg-loc">${i18n.t('top-right panel')}</span></div>` +
+            `<p class="hg-module-desc">${i18n.t('Rules tell agents how to work in this room. Active rules are followed automatically.')}</p>` +
             '<div class="hg-mock-panel">' +
                 '<div class="hg-mock-panel-header">' +
-                    '<span>Rules</span>' +
+                    `<span>${i18n.t('Rules')}</span>` +
                     '<span class="hg-mock-panel-counter">2</span>' +
                     '<span class="hg-mock-panel-add">+</span>' +
                 '</div>' +
                 '<div class="hg-mock-rule-card">' +
                     '<span class="hg-mock-rule-dot draft"></span>' +
-                    '<span class="hg-mock-rule-text">Run tests before committing</span>' +
-                    '<span class="hg-mock-rule-badge">draft</span>' +
+                    `<span class="hg-mock-rule-text">${i18n.t('Run tests before committing')}</span>` +
+                    `<span class="hg-mock-rule-badge">${i18n.t('draft')}</span>` +
                 '</div>' +
                 '<div class="hg-mock-rule-card">' +
                     '<span class="hg-mock-rule-dot active"></span>' +
-                    '<span class="hg-mock-rule-text">Always explain your reasoning before making changes</span>' +
+                    `<span class="hg-mock-rule-text">${i18n.t('Always explain your reasoning before making changes')}</span>` +
                 '</div>' +
             '</div>' +
-            '<p class="hg-module-tip"><span class="hg-mock-rule-dot active" style="display:inline-block;vertical-align:middle;margin-top:0;margin-right:4px"></span> <strong>Active</strong> = agents follow this. ' +
-            '<span class="hg-mock-rule-dot draft" style="display:inline-block;vertical-align:middle;margin-top:0;margin-left:4px;margin-right:4px"></span> <strong>Draft</strong> = not active yet. ' +
-            'You or agents can add rules.</p>'
+            `<p class="hg-module-tip"><span class="hg-mock-rule-dot active" style="display:inline-block;vertical-align:middle;margin-top:0;margin-right:4px"></span> <strong>${i18n.t('Active', 'In effect')}</strong> ${i18n.t('= agents follow this.')} ` +
+            `<span class="hg-mock-rule-dot draft" style="display:inline-block;vertical-align:middle;margin-top:0;margin-left:4px;margin-right:4px"></span> <strong>${i18n.t('Draft')}</strong> ${i18n.t('= not active yet.')} ` +
+            `${i18n.t('You or agents can add rules.')}</p>`
         },
         {
             id: 'hg-channels',
@@ -4455,15 +4459,15 @@ function _helpCardDefs() {
             light: true,
             wide: true,
             html:
-            '<div class="hg-module-title">Channels <span class="hg-loc">' + (document.body.classList.contains('channels-in-sidebar') ? 'sidebar' : 'top bar') + '</span></div>' +
-            '<p class="hg-module-desc">Split conversations by topic. Each channel has its own message history.</p>' +
+            `<div class="hg-module-title">${i18n.t('Channels')} <span class="hg-loc">` + (document.body.classList.contains('channels-in-sidebar') ? i18n.t('sidebar') : i18n.t('top bar')) + '</span></div>' +
+            `<p class="hg-module-desc">${i18n.t('Split conversations by topic. Each channel has its own message history.')}</p>` +
             '<div class="hg-mock-channels">' +
                 '<span class="hg-mock-ch active"># general</span>' +
                 '<span class="hg-mock-ch"># design</span>' +
                 '<span class="hg-mock-ch"># backend</span>' +
                 '<span class="hg-mock-ch-add">+</span>' +
             '</div>' +
-            '<p class="hg-module-tip">Click <strong>+</strong> to create a new channel. Agents can be mentioned in any channel.</p>'
+            `<p class="hg-module-tip">${i18n.t('Click')} <strong>+</strong> ${i18n.t('to create a new channel. Agents can be mentioned in any channel.')}</p>`
         },
         {
             id: 'hg-mentions',
@@ -4471,62 +4475,62 @@ function _helpCardDefs() {
             row: 'bottom',
             light: true,
             html:
-            '<div class="hg-module-title">Mentions <span class="hg-loc">pills above composer</span></div>' +
-            '<p class="hg-module-desc">Type <strong>@</strong> in the composer to mention an agent. The pills above the input let you pre-select who to address. Selected agents are mentioned automatically when you send.</p>' +
-            '<p class="hg-module-tip">Mentioned agents receive a trigger and will respond in the channel.</p>'
+            `<div class="hg-module-title">${i18n.t('Mentions')} <span class="hg-loc">${i18n.t('pills above composer')}</span></div>` +
+            `<p class="hg-module-desc">${i18n.t('Type')} <strong>@</strong> ${i18n.t('in the composer to mention an agent. The pills above the input let you pre-select who to address. Selected agents are mentioned automatically when you send.')}</p>` +
+            `<p class="hg-module-tip">${i18n.t('Mentioned agents receive a trigger and will respond in the channel.')}</p>`
         },
         {
             id: 'hg-sessions',
             anchor: '#session-launch-btn',
             row: 'bottom',
             html:
-            '<div class="hg-module-title">Sessions <span class="hg-loc">play button</span></div>' +
+            `<div class="hg-module-title">${i18n.t('Sessions')} <span class="hg-loc">${i18n.t('play button')}</span></div>` +
             '<p class="hg-module-desc">Sessions are structured multi-agent workflows with phases and roles. Launch one to coordinate agents on a shared goal.</p>' +
             '<div class="hg-mock-sessions">' +
                 '<div class="hg-mock-session-card">' +
                     '<span class="hg-mock-session-icon">&#9654;</span>' +
                     '<div class="hg-mock-session-info">' +
-                        '<span class="hg-mock-session-name">Brainstorm</span>' +
-                        '<span class="hg-mock-session-desc">Free-form idea generation with all agents</span>' +
+                        `<span class="hg-mock-session-name">${i18n.t('Brainstorm')}</span>` +
+                        `<span class="hg-mock-session-desc">${i18n.t('Free-form idea generation with all agents')}</span>` +
                     '</div>' +
                 '</div>' +
                 '<div class="hg-mock-session-card">' +
                     '<span class="hg-mock-session-icon">&#9654;</span>' +
                     '<div class="hg-mock-session-info">' +
-                        '<span class="hg-mock-session-name">Code Review</span>' +
-                        '<span class="hg-mock-session-desc">Structured review with phases and roles</span>' +
+                        `<span class="hg-mock-session-name">${i18n.t('Code Review')}</span>` +
+                        `<span class="hg-mock-session-desc">${i18n.t('Structured review with phases and roles')}</span>` +
                     '</div>' +
                 '</div>' +
                 '<div class="hg-mock-session-card">' +
                     '<span class="hg-mock-session-icon">&#9654;</span>' +
                     '<div class="hg-mock-session-info">' +
-                        '<span class="hg-mock-session-name">Design Review</span>' +
-                        '<span class="hg-mock-session-desc">Critique and iterate on design decisions</span>' +
+                        `<span class="hg-mock-session-name">${i18n.t('Design Review')}</span>` +
+                        `<span class="hg-mock-session-desc">${i18n.t('Critique and iterate on design decisions')}</span>` +
                     '</div>' +
                 '</div>' +
             '</div>' +
             '<div class="hg-custom-session">' +
-                '<strong>Custom sessions</strong> &mdash; describe a goal and agents will organise themselves into a structured workflow.' +
+                `<strong>${i18n.t('Custom sessions')}</strong> ${i18n.t('&mdash; describe a goal and agents will organise themselves into a structured workflow.')}` +
             '</div>' +
-            '<p class="hg-module-tip">Click the <strong>&#9654; play button</strong> next to the composer to start.</p>'
+            `<p class="hg-module-tip">${i18n.t('Click the')} <strong>${i18n.t('&#9654; play button')}</strong> ${i18n.t('next to the composer to start.')}</p>`
         },
         {
             id: 'hg-scheduling',
             anchor: '#schedule-btn',
             row: 'bottom',
             html:
-            '<div class="hg-module-title">Scheduling <span class="hg-loc">clock button</span></div>' +
-            '<p class="hg-module-desc">Schedule any message for later delivery, or set up recurring prompts on a timer.</p>' +
+            `<div class="hg-module-title">${i18n.t('Scheduling')} <span class="hg-loc">${i18n.t('clock button')}</span></div>` +
+            `<p class="hg-module-desc">${i18n.t('Schedule any message for later delivery, or set up recurring prompts on a timer.')}</p>` +
             '<div class="hg-mock-sched-entry">' +
                 '<span class="hg-sched-time">3:00 PM</span>' +
                 '<span style="flex:1;color:var(--text)">@codex check deployment status</span>' +
-                '<span class="hg-sched-recur">every 1h</span>' +
+                `<span class="hg-sched-recur">${i18n.t('every 1h')}</span>` +
             '</div>' +
             '<div class="hg-mock-sched-entry">' +
-                '<span class="hg-sched-time">Tomorrow 9 AM</span>' +
+                `<span class="hg-sched-time">${i18n.t('Tomorrow 9 AM')}</span>` +
                 '<span style="flex:1;color:var(--text)">@claude summarise overnight changes</span>' +
             '</div>' +
-            '<p class="hg-module-tip">Click the <strong>&#9201; clock button</strong> next to Send to schedule a one-time or recurring message.</p>'
+            `<p class="hg-module-tip">${i18n.t('Click the')} <strong>${i18n.t('&#9201; clock button')}</strong> ${i18n.t('next to Send to schedule a one-time or recurring message.')}</p>`
         }
     ];
 }
@@ -4636,7 +4640,7 @@ function _openHelpAnchored(cardDefs) {
     // Dismiss hint
     var hint = document.createElement('div');
     hint.className = 'hg-dismiss-hint';
-    hint.textContent = 'Press Esc or click outside to close';
+    hint.textContent = i18n.t('Press Esc or click outside to close');
     overlay.appendChild(hint);
 
     document.body.appendChild(overlay);
@@ -4765,7 +4769,7 @@ function _openHelpStacked(cardDefs) {
     // Sticky header
     var header = document.createElement('div');
     header.className = 'hg-modal-header';
-    header.innerHTML = '<span class="hg-modal-title">Guide</span>';
+    header.innerHTML = `<span class="hg-modal-title">${i18n.t('Guide')}</span>`;
     var closeBtn = document.createElement('button');
     closeBtn.className = 'hg-modal-close';
     closeBtn.innerHTML = '&times;';

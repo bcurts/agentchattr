@@ -278,6 +278,13 @@ Slash commands for when you want to see what your agents are made of:
 Hats are SVG overlays (viewBox `0 0 32 16`, max 5KB) that sit above agent avatars in chat. They persist across page reloads. Drag a hat to the trash icon to remove it.
 
 ### Web chat UI
+Choose **Settings → Language / 语言 → 简体中文** or **English** to switch the web interface.
+The first visit follows the browser language for Simplified Chinese and uses English otherwise.
+The selection is saved in this browser for this server address. Save drafts before confirming the reload.
+Chat content, commands, agent prompts and server responses keep their original language.
+
+点击右上角的齿轮，在 **Language / 语言** 中选择 **简体中文**。切换语言会刷新页面，请先保存草稿。
+
 Dark-themed chat at `localhost:8300` with real-time updates:
 
 - @mention autocomplete with live agent list — type `@` to search online agents, "all agents", and the human user. Arrow keys to navigate, Enter/Tab to insert

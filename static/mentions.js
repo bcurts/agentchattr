@@ -21,8 +21,8 @@
     function renderAlerts() {
         byId('setting-mention-alerts').value = alertsOn() ? 'on' : 'off';
         byId('setting-mention-alerts').disabled = !supported;
-        const note = !supported ? 'Not available in this browser'
-            : Notification.permission === 'denied' ? 'Blocked in your browser settings' : '';
+        const note = !supported ? i18n.t('Not available in this browser')
+            : Notification.permission === 'denied' ? i18n.t('Blocked in your browser settings') : '';
         byId('mention-alerts-note').textContent = note;
         byId('mention-alerts-note').classList.toggle('hidden', !note);
     }
@@ -38,7 +38,7 @@
     // Only for a live mention while this page is not being looked at.
     function notifyMention({ id, sender, text, where, open }) {
         if (!alertsOn() || document.hasFocus()) return;
-        const alert = new Notification(`${sender} mentioned you in ${where}`, {
+        const alert = new Notification(`${sender} ${i18n.t('mentioned you in')} ${where}`, {
             body: text.replace(/\s+/g, ' ').trim().slice(0, 140),
             tag: `agentchattr-${id}`,  // one alert, even with the chat open in two tabs
             silent: true,  // the mention sound setting decides about sound

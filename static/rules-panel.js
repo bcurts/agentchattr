@@ -110,7 +110,7 @@ function remindAgents() {
         .then(() => {
             if (btn) {
                 const orig = btn.textContent;
-                btn.textContent = 'Queued — next trigger';
+                btn.textContent = i18n.t('Queued — next trigger');
                 setTimeout(() => { btn.textContent = orig; btn.disabled = false; }, 2500);
             }
         })
@@ -150,21 +150,21 @@ function renderRulesPanel() {
 
     // Update header counter
     const counter = document.getElementById('rules-counter');
-    if (counter) counter.textContent = `${activeCount} active`;
+    if (counter) counter.textContent = `${activeCount} ${i18n.t('active', 'In effect')}`;
 
     if (panelRules.length === 0) {
         const ghost = document.createElement('div');
         ghost.className = 'sb-ghost-card';
         ghost.innerHTML = `
-            <div class="sb-ghost-title">No rules yet</div>
-            <div class="sb-ghost-meta">Tell your agents how to work</div>
+            <div class="sb-ghost-title">${i18n.t('No rules yet')}</div>
+            <div class="sb-ghost-meta">${i18n.t('Tell your agents how to work')}</div>
         `;
         ghost.onclick = () => showCreateRule();
         list.appendChild(ghost);
         // Centered helper text
         const helper = document.createElement('div');
         helper.className = 'rules-centered-hint';
-        helper.textContent = 'New rules are sent on the next agent trigger';
+        helper.textContent = i18n.t('New rules are sent on the next agent trigger');
         list.appendChild(helper);
         if (savedForm) {
             list.prepend(savedForm);
@@ -178,9 +178,9 @@ function renderRulesPanel() {
 
     // Group order: drafts, active, archive (mirrors jobs: to-do, active, closed)
     const groups = [
-        { key: 'draft', label: 'DRAFTS', items: [] },
-        { key: 'active', label: 'ACTIVE', items: [] },
-        { key: 'archived', label: 'ARCHIVE', items: [] },
+        { key: 'draft', label: i18n.t('DRAFTS'), items: [] },
+        { key: 'active', label: i18n.t('ACTIVE', 'In effect'), items: [] },
+        { key: 'archived', label: i18n.t('ARCHIVE'), items: [] },
     ];
     for (const r of panelRules) {
         const status = normalize(r.status);
@@ -274,7 +274,7 @@ function renderRulesPanel() {
         if (group.key === 'archived' && group.items.length > 0) {
             const trashZone = document.createElement('div');
             trashZone.className = 'archive-trash-zone visible';
-            trashZone.innerHTML = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 4h10M6 4V3h4v1M5 4v8.5h6V4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="archive-trash-hint">Drag here to delete</span>`;
+            trashZone.innerHTML = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3 4h10M6 4V3h4v1M5 4v8.5h6V4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="archive-trash-hint">${i18n.t('Drag here to delete')}</span>`;
 
             trashZone.addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; trashZone.classList.add('hover'); });
             trashZone.addEventListener('dragleave', () => { trashZone.classList.remove('hover'); });
@@ -300,7 +300,7 @@ function renderRulesPanel() {
     // Centered helper text at bottom
     const helper = document.createElement('div');
     helper.className = 'rules-centered-hint';
-    helper.textContent = 'New rules are sent on the next agent trigger';
+    helper.textContent = i18n.t('New rules are sent on the next agent trigger');
     list.appendChild(helper);
 
     // Re-insert preserved create form at top
@@ -348,10 +348,10 @@ function showCreateRule() {
     const form = document.createElement('div');
     form.className = 'job-create-form';
     form.innerHTML = `
-        <input type="text" placeholder="Write a short rule agents should follow" class="rule-create-text" autofocus>
+        <input type="text" placeholder="${i18n.t('Write a short rule agents should follow')}" class="rule-create-text" autofocus>
         <div class="job-create-actions">
-            <button class="cancel-btn" onclick="this.closest('.job-create-form').remove()">Cancel</button>
-            <button class="create-btn" onclick="submitCreateRule(this)">Create</button>
+            <button class="cancel-btn" onclick="this.closest('.job-create-form').remove()">${i18n.t('Cancel')}</button>
+            <button class="create-btn" onclick="submitCreateRule(this)">${i18n.t('Create')}</button>
         </div>
     `;
     list.prepend(form);
@@ -409,10 +409,10 @@ function editRule(id) {
     editArea.innerHTML = `
         <textarea class="rule-edit-field" rows="1">${window.escapeHtml(d.text || '')}</textarea>
         <div class="rule-edit-actions">
-            <button class="save-btn" onclick="event.stopPropagation();saveRuleEdit(${id})">Save</button>
-            <button class="cancel-btn" onclick="event.stopPropagation();cancelRuleEdit(${id})">Cancel</button>
+            <button class="save-btn" onclick="event.stopPropagation();saveRuleEdit(${id})">${i18n.t('Save')}</button>
+            <button class="cancel-btn" onclick="event.stopPropagation();cancelRuleEdit(${id})">${i18n.t('Cancel')}</button>
             <span style="flex:1"></span>
-            <button class="delete-inline-btn" onclick="event.stopPropagation();deleteRule(${id})">Delete</button>
+            <button class="delete-inline-btn" onclick="event.stopPropagation();deleteRule(${id})">${i18n.t('Delete')}</button>
         </div>
     `;
     card.appendChild(editArea);
@@ -460,9 +460,9 @@ function startDeleteRule(id) {
     actions.dataset.confirming = '1';
     actions.style.opacity = '1';
     actions.innerHTML = `
-        <span style="font-size:11px;color:var(--error-color);white-space:nowrap;margin-right:4px">Delete?</span>
-        <button class="confirm-yes" style="background:var(--error-color);color:#fff;border:none;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit" onclick="deleteRule(${id})">Yes</button>
-        <button class="confirm-no" style="background:transparent;color:var(--text-dim);border:1px solid var(--border);border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit" onclick="cancelDeleteRule(${id})">No</button>
+        <span style="font-size:11px;color:var(--error-color);white-space:nowrap;margin-right:4px">${i18n.t('Delete?')}</span>
+        <button class="confirm-yes" style="background:var(--error-color);color:#fff;border:none;border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit" onclick="deleteRule(${id})">${i18n.t('Yes')}</button>
+        <button class="confirm-no" style="background:transparent;color:var(--text-dim);border:1px solid var(--border);border-radius:4px;padding:2px 8px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit" onclick="cancelDeleteRule(${id})">${i18n.t('No')}</button>
     `;
 }
 
@@ -500,10 +500,10 @@ async function resolveRuleProposal(msgId, action) {
         });
         if (!response.ok) {
             const payload = await response.json().catch(() => ({}));
-            throw new Error(payload.error || 'Please try again.');
+            throw new Error(payload.error || i18n.t('Please try again.'));
         }
     } catch (e) {
-        showToast(`Could not update rule: ${e.message}`, 'error');
+        showToast(`${i18n.t('Could not update rule:')} ${e.message}`, 'error');
     }
 }
 
@@ -516,10 +516,10 @@ async function dismissRuleProposal(msgId) {
         });
         if (!response.ok) {
             const payload = await response.json().catch(() => ({}));
-            throw new Error(payload.error || 'Please try again.');
+            throw new Error(payload.error || i18n.t('Please try again.'));
         }
     } catch (e) {
-        showToast(`Could not dismiss rule: ${e.message}`, 'error');
+        showToast(`${i18n.t('Could not dismiss rule:')} ${e.message}`, 'error');
     }
 }
 
